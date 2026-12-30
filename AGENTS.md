@@ -11,3 +11,4 @@
 - Windows Host 上默认 FileStorage 用 File.renameTo 覆盖已有文件会失败。多次落盘重开测试用 DataStore 的 OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) 保持原子替换，Android 生产代码仍用标准 preferencesDataStore。
 - UI 由 MainActivity 处理权限/系统选择器，ShiftViewModel 在 IO 调度器收集 Dashboard，配置保存走 ShiftRuntime.update 以重排闹钟。导航 600dp 起切换侧栏，间距与语义色在 ui/theme。仅依赖 material-icons-core，额外四个图标在 ui/Glyphs.kt，完整扩展包曾使 Debug APK 增加约 37 MB。
 - 定位暂不可用时在监听窗内 10 分钟后再次检查，若超出窗口则保留下个工作日的启动闹钟。精确闹钟授权恢复由系统广播触发重排。
+- 备份只读写配置，含用户选定的位置和目标应用，必须在导出前提示妥善保管。SAF 文档最大 1 MiB，先完成 UTF-8 解码和字段校验，再进入 DataStore 事务。诊断探测与监听服务独立订阅，只有正式到岗通知点击成功才能自动记起点。

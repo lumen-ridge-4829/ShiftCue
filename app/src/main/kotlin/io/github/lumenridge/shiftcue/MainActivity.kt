@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         val state by model.dashboard.collectAsStateWithLifecycle()
         val failed by model.loadFailed.collectAsStateWithLifecycle()
         val health by model.health.collectAsStateWithLifecycle()
+        val importError by model.importError.collectAsStateWithLifecycle()
         val dirty by model.dirty.collectAsStateWithLifecycle()
         val apps by model.apps.collectAsStateWithLifecycle()
         var tab by rememberSaveable(homeRequest) { mutableIntStateOf(0) }
@@ -60,6 +61,10 @@ class MainActivity : ComponentActivity() {
         fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
         LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it) } }
 
+        val export = rememberLauncherForActivityResult(CreateDocument("application/json")) {
+            it?.let(model::exportConfig)
+        }
+        val restore = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::importConfig) }
         val calendar = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::importCalendar) }
         fun pickCalendar() = calendar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
         val request = rememberLauncherForActivityResult(RequestMultiplePermissions()) { model.refresh() }
@@ -110,13 +115,20 @@ class MainActivity : ComponentActivity() {
                     onPlace = { tab = 1 }, onLink = { tab = 3 },
                     onDiagnostics = { focusNotifications = it; tab = 4 },
                 )
-                1 -> PlaceScreen(config, { permission(0) }, model::save, ::message)
+                1 -> key(config.place) { PlaceScreen(config, { permission(0) }, model::save, ::message) }
                 2 -> ScheduleScreen(config, data.calendar.pack, data.calendar.imported, ::pickCalendar, model::save)
                 3 -> LinkScreen(config, apps.orEmpty(), model::save)
-                4 -> SectionCard("权限与提示") {
-                    Text("检查上班和下班提醒的通知权限与声音设置。")
-                    Button(onClick = { permission(2) }) { Text("通知设置") }
-                }
+                4 -> DiagnosticsScreen(
+                    config, focusNotifications, data.logs, { permission(0) }, { tab = 1 },
+                    onTest = { offDuty ->
+                        if (health[2]) model.sendTest(offDuty) else permission(2)
+                    },
+                    onClear = model::clearLogs,
+                    onExport = { export.launch("ShiftCue.json") },
+                    onImport = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    onCalendar = ::pickCalendar,
+                    error = importError,
+                )
             }
         }
     }
