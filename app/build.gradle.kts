@@ -16,6 +16,7 @@ android {
         versionName = "1.0.0-dev"
     }
     sourceSets["test"].resources.srcDir("src/main/assets")
+    testOptions.unitTests.isIncludeAndroidResources = true
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -27,6 +28,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("debug")
     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
     tasks.withType<Test>().configureEach {
         if (name == "testDebugUnitTest") {
+            systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             inputs.file(manifest)
             doFirst { systemProperty("mergedManifest", manifest.get().asFile.absolutePath) }
         }
@@ -41,5 +43,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.9.3")
     testImplementation("junit:junit:4.13.2")
 }
