@@ -1,0 +1,313 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "meta": {
+    "project": "到点打 / ShiftCue",
+    "version": "1.0.0",
+    "platform": "Android 12+ (API 31-36)",
+    "designSystem": "Material Design 3 (Material You) + Jetpack Compose",
+    "dynamicColorPolicy": {
+      "android12PlusDefault": true,
+      "composeApi": "dynamicLightColorScheme(context) / dynamicDarkColorScheme(context)",
+      "fallbackWhenDisabledOrUnavailable": "ShiftCueStaticColorScheme (Seed #1B6B5C)",
+      "semanticColorsHarmonization": "扩展语义色（Success/Warning/Info）与动态主题 primary 保持独立高对比语义，避免动态壁纸色偏导致告警失真"
+    },
+    "desensitizationVerified": true
+  },
+  "color": {
+    "seed": {
+      "primary": "#1B6B5C",
+      "secondary": "#4A635D",
+      "tertiary": "#426278",
+      "neutral": "#5B605E",
+      "neutralVariant": "#56615E"
+    },
+    "light": {
+      "primary": "#146B5C",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#A4F2DF",
+      "onPrimaryContainer": "#00201A",
+      "secondary": "#4A635D",
+      "onSecondary": "#FFFFFF",
+      "secondaryContainer": "#CCE8E0",
+      "onSecondaryContainer": "#06201B",
+      "tertiary": "#426278",
+      "onTertiary": "#FFFFFF",
+      "tertiaryContainer": "#C7E7FF",
+      "onTertiaryContainer": "#001E2E",
+      "error": "#BA1A1A",
+      "onError": "#FFFFFF",
+      "errorContainer": "#FFDAD6",
+      "onErrorContainer": "#410002",
+      "background": "#F5FBF8",
+      "onBackground": "#171D1B",
+      "surface": "#F5FBF8",
+      "onSurface": "#171D1B",
+      "surfaceVariant": "#DBE5E1",
+      "onSurfaceVariant": "#3F4946",
+      "surfaceContainerLowest": "#FFFFFF",
+      "surfaceContainerLow": "#EFF5F2",
+      "surfaceContainer": "#E9EFEC",
+      "surfaceContainerHigh": "#E3EAE7",
+      "surfaceContainerHighest": "#DEE4E1",
+      "outline": "#6F7976",
+      "outlineVariant": "#BFC9C5",
+      "inverseSurface": "#2B3230",
+      "inverseOnSurface": "#ECF2EF",
+      "inversePrimary": "#88D6C3",
+      "scrim": "#000000"
+    },
+    "dark": {
+      "primary": "#88D6C3",
+      "onPrimary": "#00382E",
+      "primaryContainer": "#005144",
+      "onPrimaryContainer": "#A4F2DF",
+      "secondary": "#B1CCC4",
+      "onSecondary": "#1C352F",
+      "secondaryContainer": "#334B46",
+      "onSecondaryContainer": "#CCE8E0",
+      "tertiary": "#AACBE4",
+      "onTertiary": "#103448",
+      "tertiaryContainer": "#2A4A5F",
+      "onTertiaryContainer": "#C7E7FF",
+      "error": "#FFB4AB",
+      "onError": "#690005",
+      "errorContainer": "#93000A",
+      "onErrorContainer": "#FFDAD6",
+      "background": "#0E1513",
+      "onBackground": "#DEE4E1",
+      "surface": "#0E1513",
+      "onSurface": "#DEE4E1",
+      "surfaceVariant": "#3F4946",
+      "onSurfaceVariant": "#BFC9C5",
+      "surfaceContainerLowest": "#090F0E",
+      "surfaceContainerLow": "#171D1B",
+      "surfaceContainer": "#1B211F",
+      "surfaceContainerHigh": "#252B29",
+      "surfaceContainerHighest": "#303634",
+      "outline": "#89938F",
+      "outlineVariant": "#3F4946",
+      "inverseSurface": "#DEE4E1",
+      "inverseOnSurface": "#2B3230",
+      "inversePrimary": "#146B5C",
+      "scrim": "#000000"
+    },
+    "semantic": {
+      "light": {
+        "success": "#146C2E",
+        "onSuccess": "#FFFFFF",
+        "successContainer": "#C4EED0",
+        "onSuccessContainer": "#072711",
+        "warning": "#8A5000",
+        "onWarning": "#FFFFFF",
+        "warningContainer": "#FFDCBE",
+        "onWarningContainer": "#2C1600",
+        "info": "#0061A4",
+        "onInfo": "#FFFFFF",
+        "infoContainer": "#D1E4FF",
+        "onInfoContainer": "#001D36",
+        "neutralExpired": "#5D6562",
+        "neutralExpiredContainer": "#E2E8E5",
+        "onNeutralExpiredContainer": "#2B3230"
+      },
+      "dark": {
+        "success": "#6DD58C",
+        "onSuccess": "#003915",
+        "successContainer": "#0F5223",
+        "onSuccessContainer": "#C4EED0",
+        "warning": "#FFB870",
+        "onWarning": "#4A2800",
+        "warningContainer": "#693C00",
+        "onWarningContainer": "#FFDCBE",
+        "info": "#9ECAFF",
+        "onInfo": "#003258",
+        "infoContainer": "#00497D",
+        "onInfoContainer": "#D1E4FF",
+        "neutralExpired": "#A6B0AC",
+        "neutralExpiredContainer": "#2A312F",
+        "onNeutralExpiredContainer": "#D2DBD7"
+      }
+    },
+    "contrastGuarantee": {
+      "normalTextMinRatio": "4.5:1 (WCAG AA)",
+      "largeTextAndIconMinRatio": "3.0:1 (WCAG AA)",
+      "highContrastFallback": "所有状态提示均遵循 图标 + 语义底色 + 明确文字 三重编码，不依赖纯色区分"
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "default": "FontFamily.Default (Android 系统无衬线字体：Roboto / Noto Sans CJK SC)",
+      "monospace": "FontFamily.Monospace (经纬度坐标、诊断日志、倒计时数字建议开启 fontFeatureSettings = \"tnum\" 等宽数字防抖动)"
+    },
+    "scale": {
+      "displaySmall": {
+        "fontSizeSp": 36,
+        "lineHeightSp": 44,
+        "fontWeight": 600,
+        "letterSpacingSp": 0,
+        "usage": "首页下班大倒计时主读数（tabular-nums）"
+      },
+      "headlineMedium": {
+        "fontSizeSp": 28,
+        "lineHeightSp": 36,
+        "fontWeight": 600,
+        "letterSpacingSp": 0,
+        "usage": "首页目标下班时刻、关键数值强调"
+      },
+      "headlineSmall": {
+        "fontSizeSp": 24,
+        "lineHeightSp": 32,
+        "fontWeight": 600,
+        "letterSpacingSp": 0,
+        "usage": "页面主标题 / 弹窗标题"
+      },
+      "titleLarge": {
+        "fontSizeSp": 22,
+        "lineHeightSp": 28,
+        "fontWeight": 600,
+        "letterSpacingSp": 0,
+        "usage": "TopAppBar 标题"
+      },
+      "titleMedium": {
+        "fontSizeSp": 16,
+        "lineHeightSp": 24,
+        "fontWeight": 600,
+        "letterSpacingSp": 0.15,
+        "usage": "卡片标题、模块分区标题"
+      },
+      "titleSmall": {
+        "fontSizeSp": 14,
+        "lineHeightSp": 20,
+        "fontWeight": 600,
+        "letterSpacingSp": 0.1,
+        "usage": "权限项名称、列表主标题、强调标签"
+      },
+      "bodyLarge": {
+        "fontSizeSp": 16,
+        "lineHeightSp": 24,
+        "fontWeight": 400,
+        "letterSpacingSp": 0.5,
+        "usage": "输入框文本、主说明文案"
+      },
+      "bodyMedium": {
+        "fontSizeSp": 14,
+        "lineHeightSp": 20,
+        "fontWeight": 400,
+        "letterSpacingSp": 0.25,
+        "usage": "卡片正文、状态解释、弹窗说明"
+      },
+      "bodySmall": {
+        "fontSizeSp": 12,
+        "lineHeightSp": 16,
+        "fontWeight": 400,
+        "letterSpacingSp": 0.4,
+        "usage": "辅助说明、公式注解、时间戳、诊断日志正文"
+      },
+      "labelLarge": {
+        "fontSizeSp": 14,
+        "lineHeightSp": 20,
+        "fontWeight": 500,
+        "letterSpacingSp": 0.1,
+        "usage": "主按钮 / 次按钮 / 导航标签 / SegmentedButton"
+      },
+      "labelMedium": {
+        "fontSizeSp": 12,
+        "lineHeightSp": 16,
+        "fontWeight": 500,
+        "letterSpacingSp": 0.5,
+        "usage": "状态胶囊（Chip/Badge）、底部导航栏文字"
+      },
+      "labelSmall": {
+        "fontSizeSp": 11,
+        "lineHeightSp": 16,
+        "fontWeight": 500,
+        "letterSpacingSp": 0.5,
+        "usage": "极简微标签（如“纯本地 · 零联网”）、日志分类标签"
+      }
+    }
+  },
+  "spacing": {
+    "baseUnitDp": 8,
+    "tokens": {
+      "xxs": 4,
+      "xs": 8,
+      "sm": 12,
+      "md": 16,
+      "lg": 20,
+      "xl": 24,
+      "xxl": 32
+    },
+    "layout": {
+      "screenHorizontalPaddingDp": 16,
+      "screenHorizontalPaddingExpandedDp": 24,
+      "cardInternalPaddingDp": 16,
+      "cardHeroPaddingDp": 20,
+      "sectionGapDp": 16,
+      "cardStackGapDp": 12,
+      "inlineElementGapDp": 8,
+      "bottomListClearanceDp": 24
+    }
+  },
+  "shape": {
+    "extraSmallDp": 4,
+    "smallDp": 8,
+    "mediumDp": 12,
+    "largeDp": 16,
+    "extraLargeDp": 24,
+    "heroCardDp": 24,
+    "standardCardDp": 16,
+    "inputFieldDp": 12,
+    "dialogDp": 28,
+    "bottomSheetTopDp": 28,
+    "fullPillPercent": 50
+  },
+  "elevation": {
+    "level0Dp": 0,
+    "level1Dp": 1,
+    "level2Dp": 3,
+    "level3Dp": 6,
+    "surfaceStrategy": "M3 优先采用 Surface Container 色阶区分层级（surfaceContainerLow / surfaceContainer / surfaceContainerHigh），减少阴影噪点"
+  },
+  "sizing": {
+    "minTouchTargetDp": 48,
+    "topAppBarHeightDp": 64,
+    "bottomNavBarHeightDp": 80,
+    "navRailWidthDp": 80,
+    "primaryButtonHeightDp": 48,
+    "compactActionButtonMinHeightDp": 40,
+    "listItemMinHeightDp": 56,
+    "iconSmallDp": 18,
+    "iconStandardDp": 24,
+    "iconHeroBadgeDp": 40,
+    "maxReadableContentWidthDp": 840
+  },
+  "motion": {
+    "easing": {
+      "emphasized": "cubic-bezier(0.2, 0.0, 0.0, 1.0)",
+      "emphasizedDecelerate": "cubic-bezier(0.05, 0.7, 0.1, 1.0)",
+      "emphasizedAccelerate": "cubic-bezier(0.3, 0.0, 0.8, 0.15)",
+      "standard": "cubic-bezier(0.2, 0.0, 0.0, 1.0)"
+    },
+    "durationMs": {
+      "short1": 100,
+      "short2": 150,
+      "medium1": 250,
+      "medium2": 300,
+      "long1": 400
+    },
+    "transitions": {
+      "tabSwitch": "Crossfade / FadeThrough (200ms standard)",
+      "cardStateChange": "animateContentSize(spring(stiffness = MediumLow)) + animateColorAsState(250ms)",
+      "modalSheet": "M3 ModalBottomSheet default emphasizedDecelerate (300ms)",
+      "diagnosticRadarPulse": "InfiniteRepeatable tween 1800ms linear (停用系统动画时自动降级为静态圆环)"
+    }
+  },
+  "composeMapping": {
+    "themePackage": "io.github.lumenridge.shiftcue.ui.theme",
+    "files": [
+      "Color.kt — LightColorScheme / DarkColorScheme + ExtendedColors",
+      "Type.kt — ShiftCueTypography (含 tnum 数字样式扩展)",
+      "Shape.kt — ShiftCueShapes",
+      "Theme.kt — ShiftCueTheme(darkTheme, dynamicColor = true) + LocalExtendedColors"
+    ]
+  }
+}

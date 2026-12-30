@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>到点打 / ShiftCue v1.0 — Material Design 3 高保真交互原型</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
+    background: var(--background, #f4f7f6);
+    color: var(--foreground, #171d1b);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .studio-shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Outer Reviewer Control Deck (Orca theme adaptive) */
+  .deck {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171d1b);
+    border: 1px solid var(--border, #d8e1de);
+    border-radius: var(--radius, 16px);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .deck-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .deck-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .deck-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .deck-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary, #e6efec);
+    color: var(--secondary-foreground, #146b5c);
+  }
+
+  .deck-sub {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--muted-foreground, #55615e);
+  }
+
+  .deck-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--border, #cfd9d6);
+    background: var(--background, #f8faf9);
+    color: var(--foreground, #171d1b);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--accent, #e4efec);
+    color: var(--accent-foreground, #104f44);
+  }
+
+  .ctrl-btn.active {
+    background: var(--primary, #146b5c);
+    color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #146b5c);
+  }
+
+  .scenario-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .scenario-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground, #55615e);
+    margin-right: 4px;
+  }
+
+  /* Main Split Stage */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(340px, 404px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .stage {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Phone Bezel & Scoped M3 Theme */
+  .phone-wrap {
+    display: flex;
+    justify-content: center;
+  }
+
+  .phone-frame {
+    /* M3 Light Palette Scoped Strictly to Mockup */
+    --m3-primary: #146B5C;
+    --m3-on-primary: #FFFFFF;
+    --m3-primary-container: #A4F2DF;
+    --m3-on-primary-container: #00201A;
+    --m3-secondary: #4A635D;
+    --m3-on-secondary: #FFFFFF;
+    --m3-secondary-container: #CCE8E0;
+    --m3-on-secondary-container: #06201B;
+    --m3-tertiary: #426278;
+    --m3-tertiary-container: #C7E7FF;
+    --m3-on-tertiary-container: #001E2E;
+    --m3-error: #BA1A1A;
+    --m3-on-error: #FFFFFF;
+    --m3-error-container: #FFDAD6;
+    --m3-on-error-container: #410002;
+    --m3-bg: #F5FBF8;
+    --m3-surface: #F5FBF8;
+    --m3-on-surface: #171D1B;
+    --m3-on-surface-variant: #3F4946;
+    --m3-surface-low: #EFF5F2;
+    --m3-surface-container: #E9EFEC;
+    --m3-surface-high: #E3EAE7;
+    --m3-surface-highest: #DEE4E1;
+    --m3-outline: #6F7976;
+    --m3-outline-variant: #BFC9C5;
+    --m3-inverse-surface: #2B3230;
+    --m3-inverse-on-surface: #ECF2EF;
+    --m3-success: #146C2E;
+    --m3-success-container: #C4EED0;
+    --m3-on-success-container: #072711;
+    --m3-warning: #8A5000;
+    --m3-warning-container: #FFDCBE;
+    --m3-on-warning-container: #2C1600;
+    --m3-info: #0061A4;
+    --m3-info-container: #D1E4FF;
+    --m3-on-info-container: #001D36;
+    --m3-expired: #5D6562;
+    --m3-expired-container: #E2E8E5;
+    --m3-on-expired-container: #2B3230;
+
+    width: 390px;
+    max-width: 100%;
+    height: 812px;
+    background: var(--m3-bg);
+    color: var(--m3-on-surface);
+    border-radius: 36px;
+    border: 8px solid #1e2422;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.18);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  .phone-frame[data-m3-theme="dark"] {
+    --m3-primary: #88D6C3;
+    --m3-on-primary: #00382E;
+    --m3-primary-container: #005144;
+    --m3-on-primary-container: #A4F2DF;
+    --m3-secondary: #B1CCC4;
+    --m3-on-secondary: #1C352F;
+    --m3-secondary-container: #334B46;
+    --m3-on-secondary-container: #CCE8E0;
+    --m3-tertiary: #AACBE4;
+    --m3-tertiary-container: #2A4A5F;
+    --m3-on-tertiary-container: #C7E7FF;
+    --m3-error: #FFB4AB;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000A;
+    --m3-on-error-container: #FFDAD6;
+    --m3-bg: #0E1513;
+    --m3-surface: #0E1513;
+    --m3-on-surface: #DEE4E1;
+    --m3-on-surface-variant: #BFC9C5;
+    --m3-surface-low: #171D1B;
+    --m3-surface-container: #1B211F;
+    --m3-surface-high: #252B29;
+    --m3-surface-highest: #303634;
+    --m3-outline: #89938F;
+    --m3-outline-variant: #3F4946;
+    --m3-inverse-surface: #DEE4E1;
+    --m3-inverse-on-surface: #2B3230;
+    --m3-success: #6DD58C;
+    --m3-success-container: #0F5223;
+    --m3-on-success-container: #C4EED0;
+    --m3-warning: #FFB870;
+    --m3-warning-container: #693C00;
+    --m3-on-warning-container: #FFDCBE;
+    --m3-info: #9ECAFF;
+    --m3-info-container: #00497D;
+    --m3-on-info-container: #D1E4FF;
+    --m3-expired: #A6B0AC;
+    --m3-expired-container: #2A312F;
+    --m3-on-expired-container: #D2DBD7;
+    border-color: #2f3835;
+  }
+
+  /* Android Status Bar (Edge-to-Edge) */
+  .status-bar {
+    height: 36px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--m3-on-surface);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 5;
+  }
+
+  .punch-hole {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #101413;
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    opacity: 0.85;
+  }
+
+  /* Top App Bar */
+  .top-app-bar {
+    min-height: 54px;
+    padding: 4px 16px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    background: var(--m3-bg);
+  }
+
+  .app-bar-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  .privacy-pill {
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-low);
+    color: var(--m3-primary);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    min-height: 32px;
+  }
+
+  /* Scrollable Screen Content */
+  .screen-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scrollbar-width: thin;
+  }
+
+  /* M3 Cards */
+  .m3-card {
+    background: var(--m3-surface-low);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid transparent;
+  }
+
+  .m3-card.hero {
+    border-radius: 24px;
+    padding: 18px 18px;
+    background: var(--m3-surface-high);
+  }
+
+  .m3-card.hero.active-state {
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+  }
+
+  .m3-card.hero.error-state {
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+  }
+
+  .m3-card.outlined {
+    background: var(--m3-surface);
+    border-color: var(--m3-outline-variant);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .muted {
+    color: var(--m3-on-surface-variant);
+    font-size: 12.5px;
+  }
+
+  .mono {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Semantic Banners */
+  .banner {
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    line-height: 1.45;
+  }
+  .banner.info { background: var(--m3-info-container); color: var(--m3-on-info-container); }
+  .banner.success { background: var(--m3-success-container); color: var(--m3-on-success-container); }
+  .banner.warning { background: var(--m3-warning-container); color: var(--m3-on-warning-container); }
+  .banner.error { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+  .banner.expired { background: var(--m3-expired-container); color: var(--m3-on-expired-container); }
+
+  .banner-icon { flex-shrink: 0; margin-top: 1px; }
+
+  /* Semantic Pills / Badges */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .chip.success { background: var(--m3-success-container); color: var(--m3-on-success-container); }
+  .chip.warning { background: var(--m3-warning-container); color: var(--m3-on-warning-container); }
+  .chip.error { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+  .chip.info { background: var(--m3-info-container); color: var(--m3-on-info-container); }
+  .chip.neutral { background: var(--m3-surface-highest); color: var(--m3-on-surface-variant); }
+  .chip.expired { background: var(--m3-expired-container); color: var(--m3-on-expired-container); }
+
+  /* M3 Switch */
+  .m3-switch {
+    position: relative;
+    width: 52px;
+    height: 32px;
+    border-radius: 999px;
+    border: 2px solid var(--m3-outline);
+    background: var(--m3-surface-highest);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 180ms ease, border-color 180ms ease;
+    padding: 0;
+  }
+  .m3-switch::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--m3-outline);
+    transition: left 180ms ease, width 180ms ease, height 180ms ease, background 180ms ease;
+  }
+  .m3-switch.on {
+    background: var(--m3-primary);
+    border-color: var(--m3-primary);
+  }
+  .m3-switch.on::after {
+    left: 24px;
+    width: 22px;
+    height: 22px;
+    background: var(--m3-on-primary);
+  }
+
+  /* M3 Buttons (min 40-48px touch height) */
+  .m3-btn {
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    min-height: 42px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 150ms ease, filter 150ms ease;
+  }
+  .m3-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .m3-btn.filled { background: var(--m3-primary); color: var(--m3-on-primary); }
+  .m3-btn.tonal { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
+  .m3-btn.outlined {
+    background: transparent;
+    color: var(--m3-primary);
+    border: 1px solid var(--m3-outline);
+  }
+  .m3-btn.text {
+    background: transparent;
+    color: var(--m3-primary);
+    padding: 6px 10px;
+    min-height: 36px;
+  }
+  .m3-btn.danger-tonal {
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+  }
+  .m3-btn.full { width: 100%; }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-row > .m3-btn { flex: 1; min-width: 120px; }
+
+  /* Countdown Display */
+  .countdown-big {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--m3-primary);
+  }
+
+  .countdown-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Permission Rows */
+  .perm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .perm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--m3-surface);
+    border: 1px solid var(--m3-outline-variant);
+  }
+  .perm-row.missing {
+    border-color: var(--m3-error);
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+  }
+
+  .perm-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .perm-name { font-size: 13px; font-weight: 600; }
+  .perm-desc { font-size: 11px; opacity: 0.82; }
+
+  .perm-action {
+    border: none;
+    border-radius: 999px;
+    padding: 6px 11px;
+    min-height: 34px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+  .perm-row.missing .perm-action {
+    background: var(--m3-error);
+    color: var(--m3-on-error);
+  }
+
+  /* Inputs */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .m3-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--m3-outline);
+    background: var(--m3-surface);
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .m3-input:focus { border-color: var(--m3-primary); border-width: 2px; }
+  .m3-input.err { border-color: var(--m3-error); }
+
+  .field-err {
+    font-size: 11.5px;
+    color: var(--m3-error);
+    font-weight: 500;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Segmented Control */
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid var(--m3-outline);
+    border-radius: 999px;
+    overflow: hidden;
+    min-height: 42px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid var(--m3-outline); }
+  .seg-btn.active {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  /* Weekday FilterChips */
+  .weekday-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .day-chip {
+    min-width: 42px;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--m3-outline);
+    background: var(--m3-surface);
+    color: var(--m3-on-surface);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .day-chip.selected {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    border-color: transparent;
+  }
+
+  /* Radar Visualization */
+  .radar-box {
+    background: var(--m3-surface);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Range Slider */
+  input[type="range"].m3-slider {
+    width: 100%;
+    accent-color: var(--m3-primary);
+    cursor: pointer;
+    margin: 4px 0;
+  }
+
+  /* App Item Row */
+  .app-tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--m3-surface);
+    border: 1px solid var(--m3-outline-variant);
+  }
+  .app-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .app-avatar.missing {
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+  }
+
+  /* Log Viewer */
+  .log-box {
+    background: var(--m3-surface);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 12px;
+    padding: 10px;
+    max-height: 170px;
+    overflow-y: auto;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .log-line { line-height: 1.4; word-break: break-all; }
+  .log-tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    margin-right: 4px;
+    font-size: 10px;
+  }
+  .log-tag.loc { background: var(--m3-info-container); color: var(--m3-on-info-container); }
+  .log-tag.sch { background: var(--m3-success-container); color: var(--m3-on-success-container); }
+  .log-tag.warn { background: var(--m3-warning-container); color: var(--m3-on-warning-container); }
+  .log-tag.err { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+
+  /* M3 Bottom Navigation Bar */
+  .nav-bar {
+    height: 76px;
+    background: var(--m3-surface-container);
+    border-top: 1px solid var(--m3-outline-variant);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px 14px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .nav-item {
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 0;
+    font-family: inherit;
+  }
+
+  .nav-pill {
+    width: 52px;
+    height: 28px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 180ms ease;
+  }
+
+  .nav-item.active {
+    color: var(--m3-on-surface);
+    font-weight: 700;
+  }
+  .nav-item.active .nav-pill {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+  .nav-label { font-size: 11px; }
+
+  .gesture-pill {
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 108px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--m3-on-surface);
+    opacity: 0.25;
+  }
+
+  /* Simulated Android Heads-up Notification */
+  .notif-shade {
+    position: absolute;
+    top: 38px;
+    left: 12px;
+    right: 12px;
+    background: var(--m3-surface-highest);
+    color: var(--m3-on-surface);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 20px;
+    padding: 12px 14px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+    z-index: 40;
+    transform: translateY(-140%);
+    transition: transform 260ms cubic-bezier(0.05, 0.7, 0.1, 1.0);
+  }
+  .notif-shade.show { transform: translateY(0); }
+
+  /* Snackbar */
+  .snackbar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 86px;
+    background: var(--m3-inverse-surface);
+    color: var(--m3-inverse-on-surface);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    z-index: 35;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+  .snackbar.show { opacity: 1; transform: translateY(0); }
+
+  /* Modal Overlay Inside Phone */
+  .phone-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.48);
+    z-index: 30;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .phone-modal-backdrop.open { display: flex; }
+  .phone-modal-backdrop.center { align-items: center; padding: 18px; }
+
+  .phone-sheet {
+    width: 100%;
+    max-height: 78%;
+    background: var(--m3-surface-low);
+    color: var(--m3-on-surface);
+    border-radius: 26px 26px 0 0;
+    padding: 16px 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .phone-dialog {
+    width: 100%;
+    background: var(--m3-surface-high);
+    color: var(--m3-on-surface);
+    border-radius: 24px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--m3-outline-variant);
+    margin: 0 auto 2px;
+  }
+
+  /* Right Side Handoff Spec Panel */
+  .spec-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .spec-card {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171d1b);
+    border: 1px solid var(--border, #d8e1de);
+    border-radius: var(--radius, 16px);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .spec-card h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+
+  .spec-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--card-foreground, #171d1b);
+  }
+
+  .token-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+  }
+
+  .swatch {
+    border: 1px solid var(--border, #d8e1de);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 11px;
+  }
+  .swatch-color { height: 28px; }
+  .swatch-meta {
+    padding: 5px 7px;
+    background: var(--background, #f9fbfa);
+    color: var(--foreground, #171d1b);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--m3-surface-highest);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--m3-primary);
+    transition: width 250ms linear;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--m3-outline-variant);
+    margin: 2px 0;
+  }
+
+  .exception-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--m3-surface);
+    border: 1px solid var(--m3-outline-variant);
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .icon-btn:hover { background: var(--m3-surface-high); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="studio-shell">
+  <!-- Top Reviewer Control Deck -->
+  <div class="deck">
+    <div class="deck-top">
+      <div class="deck-title-group">
+        <h1 class="deck-title">
+          到点打 / ShiftCue v1.0
+          <span class="deck-badge">M3 + Compose 交互原型</span>
+          <span class="deck-badge">Android 12–16 · 零联网</span>
+        </h1>
+        <p class="deck-sub">点击下方全局场景与手机内各页面控件，完整体验 5 个核心页与全部异常/边界状态。</p>
+      </div>
+      <div class="deck-actions">
+        <button class="ctrl-btn active" id="btnLight" onclick="setM3Theme('light')">☀️ 浅色 Light</button>
+        <button class="ctrl-btn" id="btnDark" onclick="setM3Theme('dark')">🌙 深色 Dark</button>
+      </div>
+    </div>
+
+    <div class="scenario-bar">
+      <span class="scenario-label">全局状态模拟：</span>
+      <button class="ctrl-btn active" data-preset="normal" onclick="applyPreset('normal')">正常工作日·倒计时</button>
+      <button class="ctrl-btn" data-preset="unconfigured" onclick="applyPreset('unconfigured')">全新未配置空态</button>
+      <button class="ctrl-btn" data-preset="perm_revoked" onclick="applyPreset('perm_revoked')">权限缺失/运行中回收</button>
+      <button class="ctrl-btn" data-preset="app_uninstalled" onclick="applyPreset('app_uninstalled')">目标应用已卸载降级</button>
+      <button class="ctrl-btn" data-preset="preclaim_uncertain" onclick="applyPreset('preclaim_uncertain')">上班预占·结果未知</button>
+      <button class="ctrl-btn" data-preset="offduty_expired" onclick="applyPreset('offduty_expired')">下班过期·不跨日补发</button>
+    </div>
+  </div>
+
+  <!-- Main Stage: Phone + Context Spec -->
+  <div class="stage">
+    <!-- Interactive Android Phone -->
+    <div class="phone-wrap">
+      <div class="phone-frame" id="phoneFrame" data-m3-theme="light">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span class="tnum" id="statusClock">13:45</span>
+          <div class="punch-hole" aria-hidden="true"></div>
+          <div class="status-icons">
+            <span>离线</span>
+            <span>5G</span>
+            <span>86%</span>
+          </div>
+        </div>
+
+        <!-- Simulated Heads-Up Notification -->
+        <div class="notif-shade" id="notifShade">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span style="font-size:11px;font-weight:700;color:var(--m3-primary);" id="notifChannel">到点打 · 测试通知</span>
+            <button class="icon-btn" style="width:24px;height:24px;font-size:13px;" onclick="hideNotif()">✕</button>
+          </div>
+          <div style="font-size:13.5px;font-weight:700;" id="notifTitle">[测试] 上班到岗提醒</div>
+          <div style="font-size:12px;color:var(--m3-on-surface-variant);margin-top:2px;" id="notifBody">仅测试效果，绝不写入正式去重与下班计时。</div>
+        </div>
+
+        <!-- Top App Bar -->
+        <div class="top-app-bar">
+          <h2 class="app-bar-title" id="topBarTitle">到点打</h2>
+          <button class="privacy-pill" onclick="openPrivacyDialog()">
+            <span>🔒</span><span>纯本地 · 零联网</span>
+          </button>
+        </div>
+
+        <!-- Active Screen Container -->
+        <div class="screen-scroll" id="screenContainer"></div>
+
+        <!-- Snackbar -->
+        <div class="snackbar" id="snackbar"></div>
+
+        <!-- Modal / BottomSheet Overlay -->
+        <div class="phone-modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+          <div id="modalContent" style="width:100%;"></div>
+        </div>
+
+        <!-- M3 NavigationBar (5 tabs) -->
+        <nav class="nav-bar" aria-label="主导航">
+          <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+            <span class="nav-pill">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+            </span>
+            <span class="nav-label">概览</span>
+          </button>
+          <button class="nav-item" data-tab="place" onclick="switchTab('place')">
+            <span class="nav-pill">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            </span>
+            <span class="nav-label">地点</span>
+          </button>
+          <button class="nav-item" data-tab="schedule" onclick="switchTab('schedule')">
+            <span class="nav-pill">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+            </span>
+            <span class="nav-label">日程</span>
+          </button>
+          <button class="nav-item" data-tab="offduty" onclick="switchTab('offduty')">
+            <span class="nav-pill">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+            <span class="nav-label">联动</span>
+          </button>
+          <button class="nav-item" data-tab="diag" onclick="switchTab('diag')">
+            <span class="nav-pill">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4l2.5-6 3 12 2.5-6H20"/></svg>
+            </span>
+            <span class="nav-label">诊断</span>
+          </button>
+          <div class="gesture-pill" aria-hidden="true"></div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Right-side Contextual Compose & Design Spec Inspector -->
+    <div class="spec-panel">
+      <div class="spec-card" id="contextSpecCard">
+        <h3 id="contextSpecTitle">当前页面设计要点</h3>
+        <ul class="spec-list" id="contextSpecList"></ul>
+      </div>
+
+      <div class="spec-card">
+        <h3>M3 静态回退色板 &amp; 语义色预览（<span id="paletteModeLabel">Light</span>）</h3>
+        <div class="token-swatches" id="tokenSwatches"></div>
+      </div>
+
+      <div class="spec-card">
+        <h3>工程落地与红线核查（Compose M3）</h3>
+        <ul class="spec-list">
+          <li><strong>动态取色优先</strong>：Android 12+ 默认 <code>dynamicLight/DarkColorScheme</code>，扩展语义色（Success/Warning/Info）由 <code>LocalExtendedColors</code> 独立提供。</li>
+          <li><strong>安全区与触控</strong>：<code>enableEdgeToEdge()</code> + <code>navigationBarsPadding()</code> + <code>imePadding()</code>；所有交互控件热区 <code>&gt;= 48dp × 48dp</code>。</li>
+          <li><strong>脱敏与零联网</strong>：全界面零地图 SDK、零 <code>INTERNET</code>、零 <code>QUERY_ALL_PACKAGES</code>、<code>allowBackup="false"</code>；全部占位数据均已通用脱敏。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======== App Prototype State ========
+const DEMO_APPS = [
+  { name: "演示考勤应用", pkg: "com.example.demoattendance", icon: "考" },
+  { name: "示例协作套件", pkg: "com.example.worksuite", icon: "协" },
+  { name: "演示打卡助手", pkg: "com.example.checkin", icon: "签" },
+  { name: "示例日程", pkg: "com.example.calendar", icon: "历" },
+  { name: "演示效率笔记", pkg: "com.example.notes", icon: "记" }
+];
+
+const state = {
+  m3Theme: "light",
+  tab: "home",
+  preset: "normal",
+
+  // Master & service state
+  masterEnabled: true,
+  dirtyCancelPending: false,
+  serviceStatus: "standby", // unconfigured | disabled | standby | monitoring | paused_perm
+
+  // Today on-duty state: idle | preclaim_uncertain | submitted
+  onDutyStatus: "submitted",
+  onDutyTime: "09:18",
+
+  // Today off-duty state: idle | counting | sent | expired
+  offDutyStatus: "counting",
+  offDutyOrigin: "notification", // notification | manual
+  offDutyStartMin: 9 * 60 + 18, // 09:18
+  countdownRemainSec: 4 * 3600 + 32 * 60 + 48,
+
+  // Permissions
+  perms: {
+    fineLocation: true,
+    bgLocation: true,
+    notifications: true,
+    exactAlarm: true,
+    batteryUnrestricted: true,
+    revokedDuringRun: false
+  },
+
+  // Place config
+  placeName: "示例办公点",
+  lat: "39.9042",
+  lon: "116.4074",
+  radius: 200,
+  maxAccuracy: 100,
+  conservative: true,
+  pasteText: "",
+  pasteError: "",
+  locatingPlace: false,
+
+  // Schedule & Window
+  windowStart: "09:00",
+  windowEnd: "10:30",
+  calendarMode: "custom", // custom | statutory
+  weekdays: [1, 2, 3, 4, 5], // 1=Mon..7=Sun
+  statutoryYearExpired: false,
+  exceptions: [
+    { id: 1, date: "2026-12-31", type: "skip", note: "年假调休" },
+    { id: 2, date: "2027-01-04", type: "work", note: "临时补班" }
+  ],
+
+  // Target App & Off-duty rules
+  targetAppMode: "app", // app | none
+  targetAppName: "演示考勤应用",
+  targetAppPkg: "com.example.demoattendance",
+  targetAppInstalled: true,
+
+  offDutyEnabled: true,
+  workHours: 9,
+  workMinutes: 0,
+  useEarliestFloor: true,
+  earliestOffDuty: "18:00",
+
+  // Diagnostics
+  diagState: "idle", // idle | loading | fresh_pass | cached_reject | old_reject | mock_reject | no_perm
+  diagElapsed: 0,
+  diagTimer: null,
+  logFilter: "all",
+  importError: "",
+  logs: [
+    { time: "09:18:04", cat: "sch", tag: "调度", msg: "首次点击正式上班通知，写入起点 09:18，已排程下班闹钟 18:18" },
+    { time: "09:14:22", cat: "loc", tag: "定位", msg: "GPS 新定位 142m (±18m)，142+18<=200m 命中围栏，已预占并提交上班通知，服务已停服" },
+    { time: "09:03:11", cat: "warn", tag: "过滤", msg: "拒绝系统缓存定位点（时间戳早于监听启动，age=84s）" },
+    { time: "09:00:00", cat: "sch", tag: "调度", msg: "监听窗开始，拉起 MonitorService 前台定位（静音通知）" }
+  ]
+};
+
+// ======== Helpers ========
+function pad2(n) { return String(n).padStart(2, "0"); }
+function minToHHMM(totalMin) {
+  const m = ((totalMin % 1440) + 1440) % 1440;
+  return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+}
+function hhmmToMin(str) {
+  const [h, m] = (str || "00:00").split(":").map(Number);
+  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+}
+function computeOffDutyTargetMin(startMin) {
+  const workDur = state.workHours * 60 + state.workMinutes;
+  const byWork = startMin + workDur;
+  if (!state.useEarliestFloor) return byWork;
+  const floorMin = hhmmToMin(state.earliestOffDuty);
+  return Math.max(byWork, floorMin);
+}
+function isPlaceConfigured() {
+  const la = parseFloat(state.lat);
+  const lo = parseFloat(state.lon);
+  return !isNaN(la) && !isNaN(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180;
+}
+function missingPermCount() {
+  const p = state.perms;
+  return [p.fineLocation, p.bgLocation, p.notifications, p.exactAlarm].filter(v => !v).length;
+}
+function formatCountdown(sec) {
+  const s = Math.max(0, sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${pad2(h)}:${pad2(m)}:${pad2(r)}`;
+}
+
+let snackTimer = null;
+function showSnack(msg) {
+  const el = document.getElementById("snackbar");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+let notifTimer = null;
+function showNotif(channel, title, body) {
+  document.getElementById("notifChannel").textContent = channel;
+  document.getElementById("notifTitle").textContent = title;
+  document.getElementById("notifBody").textContent = body;
+  const el = document.getElementById("notifShade");
+  el.classList.add("show");
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove("show"), 4200);
+}
+function hideNotif() {
+  document.getElementById("notifShade").classList.remove("show");
+}
+
+function addLog(cat, tag, msg) {
+  const now = new Date();
+  const ts = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  state.logs.unshift({ time: ts, cat, tag, msg });
+}
+
+// ======== Theme & Presets ========
+function setM3Theme(mode) {
+  state.m3Theme = mode;
+  document.getElementById("phoneFrame").setAttribute("data-m3-theme", mode);
+  document.getElementById("btnLight").classList.toggle("active", mode === "light");
+  document.getElementById("btnDark").classList.toggle("active", mode === "dark");
+  renderSwatches();
+}
+
+function applyPreset(preset) {
+  state.preset = preset;
+  document.querySelectorAll("[data-preset]").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-preset") === preset);
+  });
+
+  // Reset to clean defaults first
+  state.dirtyCancelPending = false;
+  state.perms = {
+    fineLocation: true, bgLocation: true, notifications: true,
+    exactAlarm: true, batteryUnrestricted: true, revokedDuringRun: false
+  };
+  state.placeName = "示例办公点";
+  state.lat = "39.9042";
+  state.lon = "116.4074";
+  state.radius = 200;
+  state.maxAccuracy = 100;
+  state.conservative = true;
+  state.targetAppMode = "app";
+  state.targetAppName = "演示考勤应用";
+  state.targetAppPkg = "com.example.demoattendance";
+  state.targetAppInstalled = true;
+  state.offDutyEnabled = true;
+
+  if (preset === "normal") {
+    state.masterEnabled = true;
+    state.serviceStatus = "standby";
+    state.onDutyStatus = "submitted";
+    state.onDutyTime = "09:14";
+    state.offDutyStatus = "counting";
+    state.offDutyOrigin = "notification";
+    state.offDutyStartMin = 9 * 60 + 18;
+    state.countdownRemainSec = 4 * 3600 + 32 * 60 + 48;
+  } else if (preset === "unconfigured") {
+    state.placeName = "";
+    state.lat = "";
+    state.lon = "";
+    state.masterEnabled = false;
+    state.serviceStatus = "unconfigured";
+    state.onDutyStatus = "idle";
+    state.offDutyStatus = "idle";
+    state.targetAppMode = "none";
+    state.targetAppName = "仅提醒，不打开应用";
+    state.targetAppPkg = "";
+  } else if (preset === "perm_revoked") {
+    state.masterEnabled = false;
+    state.serviceStatus = "paused_perm";
+    state.perms.bgLocation = false;
+    state.perms.exactAlarm = false;
+    state.perms.batteryUnrestricted = false;
+    state.perms.revokedDuringRun = true;
+    state.onDutyStatus = "idle";
+    state.offDutyStatus = "idle";
+    addLog("err", "异常", "后台定位与精确闹钟权限已被系统回收，MonitorService 已安全停服");
+  } else if (preset === "app_uninstalled") {
+    state.masterEnabled = true;
+    state.serviceStatus = "standby";
+    state.targetAppMode = "app";
+    state.targetAppName = "已移除的演示应用";
+    state.targetAppPkg = "com.example.removedapp";
+    state.targetAppInstalled = false;
+    state.onDutyStatus = "submitted";
+    state.onDutyTime = "09:12";
+    state.offDutyStatus = "idle";
+  } else if (preset === "preclaim_uncertain") {
+    state.masterEnabled = true;
+    state.serviceStatus = "standby";
+    state.onDutyStatus = "preclaim_uncertain";
+    state.onDutyTime = "09:11";
+    state.offDutyStatus = "idle";
+    addLog("warn", "异常", "当日上班去重已持久化预占，但系统通知提交结果不确定，不会自动重发");
+  } else if (preset === "offduty_expired") {
+    state.masterEnabled = true;
+    state.serviceStatus = "standby";
+    state.onDutyStatus = "submitted";
+    state.onDutyTime = "09:08";
+    state.offDutyStatus = "expired";
+    state.offDutyStartMin = 16 * 60 + 30;
+  }
+
+  state.tab = "home";
+  renderAll();
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  renderAll();
+}
+
+// ======== Modals ========
+function openModal(html, center = false) {
+  const bd = document.getElementById("modalBackdrop");
+  bd.classList.toggle("center", center);
+  document.getElementById("modalContent").innerHTML = html;
+  bd.classList.add("open");
+}
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+}
+
+function openPrivacyDialog() {
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:17px;font-weight:700;">🔒 纯本地 · 零联网架构承诺</div>
+      <div class="muted" style="line-height:1.6;">
+        • <strong>零 INTERNET 权限</strong>：安装包 Manifest 不申请任何网络权限。<br/>
+        • <strong>零云端备份</strong>：禁用系统云备份（allowBackup=false），办公坐标仅存本机 DataStore。<br/>
+        • <strong>窗内按需定位</strong>：仅在工作日上班监听窗内拉起前台定位，达标或到点立即停服。
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="m3-btn filled" onclick="closeModal()">我知道了</button>
+      </div>
+    </div>
+  `, true);
+}
+
+function openManualCheckinModal() {
+  const curHHMM = minToHHMM(state.offDutyStartMin || 9 * 60 + 15);
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:17px;font-weight:700;">手动记录 / 修正今日到岗时间</div>
+      <div class="muted">适用于未点通知提前打卡或修正起点。确认后将取消旧下班闹钟并按新时刻重排。</div>
+      <div class="field">
+        <label>今日到岗时刻（24 小时制）</label>
+        <input class="m3-input mono" type="time" id="manualStartInput" value="${curHHMM}" oninput="updateManualPreview()" />
+      </div>
+      <div class="banner info" id="manualPreviewBox"></div>
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="closeModal()">取消</button>
+        <button class="m3-btn filled" onclick="confirmManualCheckin()">确认并重排闹钟</button>
+      </div>
+    </div>
+  `, true);
+  updateManualPreview();
+}
+
+function updateManualPreview() {
+  const val = document.getElementById("manualStartInput")?.value || "09:15";
+  const startMin = hhmmToMin(val);
+  const dueMin = computeOffDutyTargetMin(startMin);
+  const box = document.getElementById("manualPreviewBox");
+  if (!box) return;
+  if (dueMin >= 1440) {
+    box.className = "banner warning";
+    box.innerHTML = `<span class="banner-icon">⚠️</span><div>重算时刻 <strong>次日 ${minToHHMM(dueMin)}</strong> 已跨过今日 00:00，按 AC-13 规则将标记为过期不跨日补发。</div>`;
+  } else {
+    const floorNote = state.useEarliestFloor ? `与最早 ${state.earliestOffDuty} 取较晚` : "未启用最早兜底";
+    box.className = "banner info";
+    box.innerHTML = `<span class="banner-icon">⏱️</span><div>预计下班提醒：<strong>今日 ${minToHHMM(dueMin)}</strong>（起点 ${val} + ${state.workHours}h${state.workMinutes}m，${floorNote}）。</div>`;
+  }
+}
+
+function confirmManualCheckin() {
+  const val = document.getElementById("manualStartInput").value || "09:15";
+  const startMin = hhmmToMin(val);
+  const dueMin = computeOffDutyTargetMin(startMin);
+  state.offDutyStartMin = startMin;
+  state.offDutyOrigin = "manual";
+  if (dueMin >= 1440) {
+    state.offDutyStatus = "expired";
+    addLog("sch", "调度", `手动修正到岗 ${val}，计算结果跨日，标记过期不补发`);
+    showSnack("已更新起点；计算结果跨日，按规则不补发");
+  } else {
+    state.offDutyStatus = "counting";
+    state.countdownRemainSec = Math.max(120, (dueMin - (13 * 60 + 45)) * 60);
+    addLog("sch", "调度", `手动修正到岗 ${val}，已取消旧闹钟并重排下班提醒 ${minToHHMM(dueMin)}`);
+    showSnack(`已重排今日下班提醒：${minToHHMM(dueMin)}`);
+  }
+  closeModal();
+  renderAll();
+}
+
+function openAddExceptionModal() {
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:17px;font-weight:700;">添加单日例外</div>
+      <div class="muted">单日例外优先级高于自定义星期与离线法定日历。</div>
+      <div class="field">
+        <label>选择日期</label>
+        <input class="m3-input mono" type="date" id="excDateInput" value="2027-01-05" />
+      </div>
+      <div class="field">
+        <label>例外类型</label>
+        <select class="m3-input" id="excTypeInput">
+          <option value="skip">临时跳过（请假 / 调休不监听）</option>
+          <option value="work">临时补班（强制启用监听）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>备注（可选）</label>
+        <input class="m3-input" type="text" id="excNoteInput" maxlength="20" placeholder="例如：外出公干 / 年假" />
+      </div>
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="closeModal()">取消</button>
+        <button class="m3-btn filled" onclick="saveNewException()">添加</button>
+      </div>
+    </div>
+  `, true);
+}
+
+function saveNewException() {
+  const date = document.getElementById("excDateInput").value;
+  const type = document.getElementById("excTypeInput").value;
+  const note = (document.getElementById("excNoteInput").value || "").trim();
+  if (!date) return;
+  state.exceptions = state.exceptions.filter(e => e.date !== date);
+  state.exceptions.push({ id: Date.now(), date, type, note: note || (type === "skip" ? "临时跳过" : "临时补班") });
+  state.exceptions.sort((a, b) => a.date.localeCompare(b.date));
+  addLog("sch", "调度", `新增单日例外 ${date} (${type === "skip" ? "跳过" : "补班"})`);
+  closeModal();
+  renderAll();
+  showSnack("已添加单日例外并重算下次启动时间");
+}
+
+function openAppPickerSheet() {
+  openModal(`
+    <div class="phone-sheet">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:700;">选择联动目标应用</div>
+      <div class="muted" style="font-size:11.5px;">通过系统桌面启动意图合规列举，不申请全量包查询权限。</div>
+      <input class="m3-input" id="appSearchInput" placeholder="搜索应用名称或包名…" oninput="renderAppPickerList()" />
+      <div id="appPickerList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  `, false);
+  renderAppPickerList();
+}
+
+function renderAppPickerList() {
+  const q = (document.getElementById("appSearchInput")?.value || "").trim().toLowerCase();
+  const listEl = document.getElementById("appPickerList");
+  if (!listEl) return;
+  const filtered = DEMO_APPS.filter(a => a.name.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q));
+  let html = `
+    <div class="app-tile" style="cursor:pointer;border-color:var(--m3-primary);" onclick="selectTargetNone()">
+      <div class="app-avatar">🔔</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:13.5px;">仅提醒，不打开任何应用</div>
+        <div class="muted" style="font-size:11.5px;">点击上班通知仅记录到岗起点并打开本应用主页</div>
+      </div>
+      ${state.targetAppMode === "none" ? '<span class="chip success">当前</span>' : ""}
+    </div>
+  `;
+  filtered.forEach(a => {
+    const isSel = state.targetAppMode === "app" && state.targetAppPkg === a.pkg && state.targetAppInstalled;
+    html += `
+      <div class="app-tile" style="cursor:pointer;" onclick="selectTargetApp('${a.name}','${a.pkg}')">
+        <div class="app-avatar">${a.icon}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:13.5px;">${a.name}</div>
+          <div class="muted mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;">${a.pkg}</div>
+        </div>
+        ${isSel ? '<span class="chip success">当前</span>' : ""}
+      </div>
+    `;
+  });
+  if (filtered.length === 0) {
+    html += `<div class="muted" style="text-align:center;padding:16px;">未找到匹配的桌面应用，可关闭后使用“手动输入包名”。</div>`;
+  }
+  listEl.innerHTML = html;
+}
+
+function selectTargetNone() {
+  state.targetAppMode = "none";
+  state.targetAppName = "仅提醒，不打开应用";
+  state.targetAppPkg = "";
+  state.targetAppInstalled = true;
+  closeModal();
+  renderAll();
+  showSnack("已设为仅提醒不打开应用");
+}
+
+function selectTargetApp(name, pkg) {
+  state.targetAppMode = "app";
+  state.targetAppName = name;
+  state.targetAppPkg = pkg;
+  state.targetAppInstalled = true;
+  closeModal();
+  renderAll();
+  showSnack(`已选择目标应用：${name}`);
+}
+
+function openManualPkgModal() {
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:17px;font-weight:700;">手动输入目标应用包名</div>
+      <div class="field">
+        <label>Android 应用包名</label>
+        <input class="m3-input mono" id="manualPkgInput" value="${state.targetAppPkg || 'com.example.demoattendance'}" placeholder="com.example.app" />
+        <div class="field-err hidden" id="manualPkgErr">请输入合法包名格式（如 com.example.demo）</div>
+      </div>
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="closeModal()">取消</button>
+        <button class="m3-btn filled" onclick="saveManualPkg()">保存包名</button>
+      </div>
+    </div>
+  `, true);
+}
+
+function saveManualPkg() {
+  const pkg = (document.getElementById("manualPkgInput").value || "").trim();
+  const valid = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pkg);
+  if (!valid) {
+    document.getElementById("manualPkgErr").classList.remove("hidden");
+    return;
+  }
+  const found = DEMO_APPS.find(a => a.pkg === pkg);
+  state.targetAppMode = "app";
+  state.targetAppPkg = pkg;
+  state.targetAppName = found ? found.name : "自定义包名应用";
+  state.targetAppInstalled = !!found;
+  closeModal();
+  renderAll();
+  showSnack(found ? `已绑定 ${found.name}` : "已保存包名（提示：本机未检测到该应用，已进入降级提示态）");
+}
+
+// ======== Master Switch Logic ========
+function toggleMasterSwitch() {
+  if (!state.masterEnabled) {
+    if (!isPlaceConfigured()) {
+      openModal(`
+        <div class="phone-dialog">
+          <div style="font-size:17px;font-weight:700;">尚未配置上班地点</div>
+          <div class="muted">为避免无效耗电，请先配置有效的目标经纬度与触发半径，再开启自动提醒总开关。</div>
+          <div class="btn-row">
+            <button class="m3-btn outlined" onclick="closeModal()">稍后</button>
+            <button class="m3-btn filled" onclick="closeModal();switchTab('place')">前往配置地点</button>
+          </div>
+        </div>
+      `, true);
+      return;
+    }
+    if (missingPermCount() > 0) {
+      showSnack(`缺少 ${missingPermCount()} 项必选权限，请先完成下方权限授权`);
+      const el = document.getElementById("permCard");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    state.masterEnabled = true;
+    state.serviceStatus = "standby";
+    addLog("sch", "调度", "用户开启总开关，已排程下一次工作日监听闹钟");
+    showSnack("自动提醒已开启，已排程下次上班监听");
+  } else {
+    state.masterEnabled = false;
+    state.serviceStatus = "disabled";
+    addLog("sch", "调度", "用户关闭总开关，已取消全部未来闹钟与未读下班通知");
+    showSnack("已停用自动提醒，未来闹钟已全部取消");
+  }
+  renderAll();
+}
+
+function togglePerm(key) {
+  state.perms[key] = !state.perms[key];
+  if (missingPermCount() === 0) {
+    state.perms.revokedDuringRun = false;
+    if (state.serviceStatus === "paused_perm") state.serviceStatus = "disabled";
+    showSnack("权限状态已恢复");
+  } else {
+    if (state.masterEnabled) {
+      state.masterEnabled = false;
+      state.serviceStatus = "paused_perm";
+      state.perms.revokedDuringRun = true;
+      showSnack("关键权限被撤销，服务已安全暂停");
+    }
+  }
+  renderAll();
+}
+
+// ======== Screen Renderers ========
+function renderHome() {
+  const configured = isPlaceConfigured();
+  const miss = missingPermCount();
+  const heroClass = !configured ? "hero" : (state.serviceStatus === "paused_perm" ? "hero error-state" : (state.masterEnabled ? "hero active-state" : "hero"));
+  const heroTitle = !configured
+    ? "尚未配置办公地点"
+    : state.serviceStatus === "paused_perm"
+      ? "服务已暂停（权限受限）"
+      : state.masterEnabled ? "自动提醒运行待命中" : "自动提醒已停用";
+  const nextRunText = !configured
+    ? "请先在「地点」页完成围栏坐标设置，才能开启总开关"
+    : state.serviceStatus === "paused_perm"
+      ? "运行期间关键权限被回收，已安全停服，恢复权限后可重启"
+      : state.masterEnabled
+        ? `下次启动：明天 ${state.windowStart}（工作日 · ${state.placeName || "示例办公点"}）`
+        : "所有未来监听闹钟与下班提醒已取消";
+
+  // On-duty card content
+  let onDutyBadge = `<span class="chip neutral">未触发</span>`;
+  let onDutyBody = `<div class="muted">今日监听窗 ${state.windowStart} – ${state.windowEnd}，未进入围栏或尚未开启监听。</div>`;
+  if (state.onDutyStatus === "submitted") {
+    onDutyBadge = `<span class="chip success">已提交提醒</span>`;
+    onDutyBody = `
+      <div style="font-size:13.5px;font-weight:600;">今日 ${state.onDutyTime} 已向系统提交到岗通知</div>
+      <div class="muted" style="font-size:11.5px;">注：仅代表已向系统提交通知，不代表已听到；当日不再重复提醒。</div>
+    `;
+  } else if (state.onDutyStatus === "preclaim_uncertain") {
+    onDutyBadge = `<span class="chip warning">已预占 · 结果未知</span>`;
+    onDutyBody = `
+      <div class="banner warning">
+        <span class="banner-icon">⚠️</span>
+        <div><strong>提交结果不确定</strong>：今日 ${state.onDutyTime} 已持久化预占去重记录，但通知提交发生异常。为防重复打扰不会自动重发，请手动确认并可下方补记到岗时间。</div>
+      </div>
+    `;
+  }
+
+  let targetQuickHtml = "";
+  if (state.targetAppMode === "app" && !state.targetAppInstalled) {
+    targetQuickHtml = `
+      <div class="banner error">
+        <span class="banner-icon">🚫</span>
+        <div style="flex:1;">
+          <strong>目标应用已卸载</strong>（<span class="mono">${state.targetAppPkg}</span>）。点击通知时将提示重配并回落主页，不会静默吞错。
+          <div style="margin-top:6px;">
+            <button class="m3-btn danger-tonal" style="min-height:34px;padding:4px 12px;font-size:12px;" onclick="switchTab('offduty')">去重新配置</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (state.targetAppMode === "app") {
+    targetQuickHtml = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--m3-outline-variant);">
+        <div class="muted" style="font-size:11.5px;">快捷打开「${state.targetAppName}」<br/>（主页手动打开不计入下班计时）</div>
+        <button class="m3-btn tonal" style="min-height:36px;padding:6px 12px;font-size:12px;" onclick="showSnack('已拉起 ${state.targetAppName}（未影响正式下班计时）')">打开应用</button>
+      </div>
+    `;
+  }
+
+  // Off-duty card content
+  let offBadge = `<span class="chip neutral">未开始计时</span>`;
+  let offBody = `<div class="muted">首次点击今日正式上班通知后自动开始计时（重复点击不顺延），也可下方手动补记。</div>`;
+  if (!state.offDutyEnabled) {
+    offBadge = `<span class="chip neutral">规则已关闭</span>`;
+    offBody = `<div class="muted">下班满时提醒开关已关闭，可在「联动」页重新启用。</div>`;
+  } else if (state.offDutyStatus === "counting") {
+    const dueMin = computeOffDutyTargetMin(state.offDutyStartMin);
+    const startStr = minToHHMM(state.offDutyStartMin);
+    const dueStr = minToHHMM(dueMin);
+    const originText = state.offDutyOrigin === "manual" ? `来自手动修正 ${startStr}` : `来自正式上班通知 ${startStr}`;
+    offBadge = `<span class="chip info">倒计时中</span>`;
+    offBody = `
+      <div class="countdown-meta">
+        <div class="countdown-big" id="liveCountdown">${formatCountdown(state.countdownRemainSec)}</div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;color:var(--m3-on-surface-variant);">预计下班提醒</div>
+          <div class="tnum" style="font-size:20px;font-weight:700;">今日 ${dueStr}</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <span class="chip neutral">${originText}</span>
+        <span class="muted mono" style="font-size:11px;">max(${startStr}+${state.workHours}h${state.workMinutes}m${state.useEarliestFloor ? ", " + state.earliestOffDuty : ""}) = ${dueStr}</span>
+      </div>
+    `;
+  } else if (state.offDutyStatus === "expired") {
+    offBadge = `<span class="chip expired">已过期 · 不补发</span>`;
+    offBody = `
+      <div class="banner expired">
+        <span class="banner-icon">🌙</span>
+        <div>计划下班时刻已跨过次日 00:00，按 AC-13 规则标记为<strong>过期且不跨日补发</strong>，下一工作日自动重置。</div>
+      </div>
+    `;
+  }
+
+  const permRows = [
+    { key: "fineLocation", name: "精确位置", desc: "窗内测距与一键获取当前位置", ok: state.perms.fineLocation },
+    { key: "bgLocation", name: "后台始终允许位置", desc: "允许系统闹钟在锁屏状态拉起监听", ok: state.perms.bgLocation },
+    { key: "notifications", name: "通知与提醒渠道", desc: "高优先级上下班提醒与静音运行通知", ok: state.perms.notifications },
+    { key: "exactAlarm", name: "精确闹钟权限", desc: "准时启动监听、到点停服与下班提醒", ok: state.perms.exactAlarm }
+  ];
+
+  return `
+    ${state.dirtyCancelPending ? `
+      <div class="banner error">
+        <span class="banner-icon">⚠️</span>
+        <div>上次关闭总开关持久化未完成，重启前将持续执行取消补偿。</div>
+      </div>
+    ` : ""}
+
+    <div class="m3-card ${heroClass}">
+      <div class="card-head">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:17px;font-weight:700;">${heroTitle}</div>
+          <div style="font-size:12.5px;opacity:0.86;">${nextRunText}</div>
+        </div>
+        <button class="m3-switch ${state.masterEnabled ? "on" : ""}" aria-label="自动提醒总开关" onclick="toggleMasterSwitch()"></button>
+      </div>
+      ${!configured ? `
+        <button class="m3-btn filled full" onclick="switchTab('place')">前往配置上班地点</button>
+      ` : ""}
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">今日上班状态</h3>
+        ${onDutyBadge}
+      </div>
+      ${onDutyBody}
+      ${targetQuickHtml}
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">今日下班倒计时</h3>
+        ${offBadge}
+      </div>
+      ${offBody}
+      ${state.offDutyEnabled ? `
+        <button class="m3-btn tonal full" onclick="openManualCheckinModal()">🕒 手动记录 / 修正今日到岗时间</button>
+      ` : ""}
+    </div>
+
+    <div class="m3-card" id="permCard">
+      <div class="card-head">
+        <h3 class="card-title">权限健康检查</h3>
+        <span class="chip ${miss === 0 ? "success" : "error"}">${miss === 0 ? "4/4 已就绪" : `缺 ${miss} 项`}</span>
+      </div>
+      ${state.perms.revokedDuringRun ? `
+        <div class="banner error">
+          <span class="banner-icon">🛑</span>
+          <div>检测到运行期间权限被系统回收，已记录日志并安全停服。点击右侧按钮可模拟恢复权限。</div>
+        </div>
+      ` : ""}
+      <div class="perm-list">
+        ${permRows.map(r => `
+          <div class="perm-row ${r.ok ? "" : "missing"}">
+            <div class="perm-info">
+              <div class="perm-name">${r.ok ? "✅" : "❗"} ${r.name}</div>
+              <div class="perm-desc">${r.desc}</div>
+            </div>
+            <button class="perm-action" onclick="togglePerm('${r.key}')">${r.ok ? "模拟撤销" : "去设置"}</button>
+          </div>
+        `).join("")}
+        <div class="perm-row">
+          <div class="perm-info">
+            <div class="perm-name">🔋 厂商电池优化建议（非阻断）</div>
+            <div class="perm-desc">${state.perms.batteryUnrestricted ? "已设为无限制，降低闹钟延迟风险" : "建议在系统电池设置中改为「无限制」"}</div>
+          </div>
+          <button class="perm-action" onclick="togglePerm('batteryUnrestricted')">${state.perms.batteryUnrestricted ? "已检查" : "去检查"}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">快捷诊断与测试</h3>
+        <span class="muted" style="font-size:11.5px;">不影响正式状态</span>
+      </div>
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="switchTab('diag');startDiagDemo();">📡 实时定位诊断</button>
+        <button class="m3-btn outlined" onclick="switchTab('diag');">🔔 测试提醒通知</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPlace() {
+  const la = parseFloat(state.lat);
+  const lo = parseFloat(state.lon);
+  const latErr = state.lat !== "" && (isNaN(la) || la < -90 || la > 90) ? "纬度必须在 -90.0 到 90.0 之间" : "";
+  const lonErr = state.lon !== "" && (isNaN(lo) || lo < -180 || lo > 180) ? "经度必须在 -180.0 到 180.0 之间" : "";
+  const radErr = (state.radius < 50 || state.radius > 1000) ? "触发半径必须在 50m – 1000m 之间" : "";
+  const accErr = (state.maxAccuracy < 20 || state.maxAccuracy > 300) ? "精度阈值必须在 20m – 300m 之间" : "";
+  const conservativeTight = state.conservative && state.maxAccuracy >= state.radius;
+  const canSave = isPlaceConfigured() && !latErr && !lonErr && !radErr && !accErr;
+
+  // Compute SVG circle ratios for radar diagram
+  const outerR = 46;
+  const innerRatio = state.conservative ? Math.max(0, (state.radius - state.maxAccuracy) / Math.max(1, state.radius)) : 1;
+  const innerR = Math.round(outerR * innerRatio);
+
+  return `
+    <div class="radar-box">
+      <svg width="108" height="108" viewBox="0 0 108 108" style="flex-shrink:0;">
+        <circle cx="54" cy="54" r="${outerR}" fill="var(--m3-primary-container)" fill-opacity="0.35" stroke="var(--m3-primary)" stroke-width="2" stroke-dasharray="4 3"/>
+        ${innerR > 4 ? `<circle cx="54" cy="54" r="${innerR}" fill="var(--m3-primary)" fill-opacity="0.22" stroke="var(--m3-primary)" stroke-width="1.5"/>` : ""}
+        <circle cx="54" cy="54" r="5" fill="var(--m3-primary)"/>
+      </svg>
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+        <div style="font-size:13.5px;font-weight:700;">纯本地矢量围栏示意（零地图 SDK）</div>
+        <div class="muted" style="font-size:11.5px;">外虚线：触发半径 <strong>${state.radius}m</strong></div>
+        <div class="muted" style="font-size:11.5px;">${state.conservative ? `内实心：保守有效核心区 <strong>${Math.max(0, state.radius - state.maxAccuracy)}m</strong>` : "已关闭保守模式：仅校验 distance <= radius"}</div>
+        <div class="mono" style="font-size:11px;color:var(--m3-primary);">${isPlaceConfigured() ? `${state.lat}, ${state.lon}` : "尚未设置有效坐标"}</div>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="field">
+        <label>地点名称</label>
+        <input class="m3-input" value="${state.placeName}" placeholder="例如：示例办公点" oninput="state.placeName=this.value" />
+      </div>
+
+      <div class="btn-row">
+        <button class="m3-btn tonal" onclick="simulateFetchCurrentPlace()" ${state.locatingPlace ? "disabled" : ""}>
+          ${state.locatingPlace ? "⏳ 正在获取新定位…" : "📍 一键获取当前位置"}
+        </button>
+      </div>
+
+      <div class="field">
+        <label>快速粘贴坐标（支持 lat,lon 自动解析）</label>
+        <div style="display:flex;gap:6px;">
+          <input class="m3-input mono" id="pasteCoordInput" value="${state.pasteText}" placeholder="39.9042, 116.4074" oninput="state.pasteText=this.value" />
+          <button class="m3-btn outlined" style="flex-shrink:0;padding:0 12px;" onclick="parsePastedCoord()">解析</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+          <button class="m3-btn text" style="font-size:11.5px;min-height:28px;padding:2px 6px;" onclick="quickFillCoord('39.9042, 116.4074')">填入示例合法坐标</button>
+          <button class="m3-btn text" style="font-size:11.5px;min-height:28px;padding:2px 6px;color:var(--m3-error);" onclick="quickFillCoord('95.1200, 116.4074')">测试非法纬度拦截</button>
+        </div>
+        ${state.pasteError ? `<div class="field-err">${state.pasteError}</div>` : ""}
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>纬度（-90 ~ 90）</label>
+          <input class="m3-input mono ${latErr ? "err" : ""}" value="${state.lat}" placeholder="39.9042" oninput="state.lat=this.value;renderScreenOnly();" />
+          ${latErr ? `<div class="field-err">${latErr}</div>` : ""}
+        </div>
+        <div class="field">
+          <label>经度（-180 ~ 180）</label>
+          <input class="m3-input mono ${lonErr ? "err" : ""}" value="${state.lon}" placeholder="116.4074" oninput="state.lon=this.value;renderScreenOnly();" />
+          ${lonErr ? `<div class="field-err">${lonErr}</div>` : ""}
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">围栏触发半径</h3>
+        <span class="mono" style="font-weight:700;color:var(--m3-primary);">${state.radius} m</span>
+      </div>
+      <input type="range" class="m3-slider" min="50" max="1000" step="10" value="${Math.min(1000, Math.max(50, state.radius))}" oninput="state.radius=Number(this.value);renderScreenOnly();" />
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${[100, 200, 300, 500].map(v => `<button class="day-chip ${state.radius === v ? "selected" : ""}" style="min-height:32px;font-size:11.5px;" onclick="state.radius=${v};renderScreenOnly();">${v}m</button>`).join("")}
+        <button class="day-chip" style="min-height:32px;font-size:11.5px;border-color:var(--m3-error);color:var(--m3-error);" onclick="state.radius=30;renderScreenOnly();">测越界 30m</button>
+      </div>
+      ${radErr ? `<div class="field-err">${radErr}</div>` : ""}
+
+      <div class="divider"></div>
+
+      <div class="card-head">
+        <h3 class="card-title">最大允许定位精度</h3>
+        <span class="mono" style="font-weight:700;color:var(--m3-primary);">±${state.maxAccuracy} m</span>
+      </div>
+      <input type="range" class="m3-slider" min="20" max="300" step="5" value="${state.maxAccuracy}" oninput="state.maxAccuracy=Number(this.value);renderScreenOnly();" />
+      ${accErr ? `<div class="field-err">${accErr}</div>` : ""}
+
+      <div class="divider"></div>
+
+      <div class="card-head">
+        <div>
+          <div style="font-weight:700;font-size:14px;">保守判定模式（推荐开启）</div>
+          <div class="muted" style="font-size:11.5px;">accuracy &lt;= ${state.maxAccuracy}m 且 distance + accuracy &lt;= ${state.radius}m</div>
+        </div>
+        <button class="m3-switch ${state.conservative ? "on" : ""}" onclick="state.conservative=!state.conservative;renderScreenOnly();"></button>
+      </div>
+      ${conservativeTight ? `
+        <div class="banner warning">
+          <span class="banner-icon">⚠️</span>
+          <div>当前精度阈值（${state.maxAccuracy}m）不小于触发半径（${state.radius}m），保守模式极难命中，建议调大半径或收窄精度阈值。</div>
+        </div>
+      ` : `
+        <div class="banner info">
+          <span class="banner-icon">🛡️</span>
+          <div>开启保守模式可有效防止基站/Wi-Fi 飘点导致在办公楼外误触发上班提醒。</div>
+        </div>
+      `}
+    </div>
+
+    <div class="btn-row">
+      <button class="m3-btn outlined" onclick="resetPlaceDemo()">重置</button>
+      <button class="m3-btn filled" ${canSave ? "" : "disabled"} onclick="savePlaceConfig()">保存地点配置</button>
+    </div>
+  `;
+}
+
+function quickFillCoord(str) {
+  state.pasteText = str;
+  parsePastedCoord();
+}
+
+function parsePastedCoord() {
+  const raw = (state.pasteText || "").trim();
+  const parts = raw.split(/[\s,，]+/).filter(Boolean);
+  if (parts.length !== 2 || isNaN(Number(parts[0])) || isNaN(Number(parts[1]))) {
+    state.pasteError = "无法解析，请粘贴形如 39.9042, 116.4074 的经纬度文本";
+    renderScreenOnly();
+    return;
+  }
+  state.pasteError = "";
+  state.lat = parts[0];
+  state.lon = parts[1];
+  renderScreenOnly();
+  showSnack("已解析坐标至经纬度输入框");
+}
+
+function simulateFetchCurrentPlace() {
+  if (!state.perms.fineLocation) {
+    showSnack("缺少精确位置权限，请先在首页授权");
+    return;
+  }
+  state.locatingPlace = true;
+  renderScreenOnly();
+  setTimeout(() => {
+    state.locatingPlace = false;
+    state.lat = "39.9042";
+    state.lon = "116.4074";
+    if (!state.placeName) state.placeName = "示例办公点";
+    renderScreenOnly();
+    showSnack("已获取新定位（GPS ±14m）并填充坐标");
+  }, 900);
+}
+
+function resetPlaceDemo() {
+  state.placeName = "示例办公点";
+  state.lat = "39.9042";
+  state.lon = "116.4074";
+  state.radius = 200;
+  state.maxAccuracy = 100;
+  state.conservative = true;
+  state.pasteError = "";
+  renderScreenOnly();
+  showSnack("已恢复默认围栏配置");
+}
+
+function savePlaceConfig() {
+  if (state.serviceStatus === "unconfigured") state.serviceStatus = "disabled";
+  addLog("sch", "调度", `保存地点「${state.placeName || "未命名"}」(${state.lat}, ${state.lon}, R=${state.radius}m)`);
+  showSnack("地点围栏配置已保存至本机 DataStore");
+  renderAll();
+}
+
+function renderSchedule() {
+  const startM = hhmmToMin(state.windowStart);
+  const endM = hhmmToMin(state.windowEnd);
+  const diff = endM - startM;
+  const winErr = diff < 5 ? "开始时间必须早于截止时间，且监听跨度至少 5 分钟（AC-06）" : "";
+  const durLabel = diff >= 5 ? `共 ${Math.floor(diff / 60)} 小时 ${diff % 60} 分钟` : "窗口无效";
+
+  const dayNames = ["一", "二", "三", "四", "五", "六", "日"];
+
+  return `
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">上班监听窗口</h3>
+        <span class="chip ${winErr ? "error" : "info"}">${durLabel}</span>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>开始时间（含 t == start）</label>
+          <input class="m3-input mono ${winErr ? "err" : ""}" type="time" value="${state.windowStart}" oninput="state.windowStart=this.value;renderScreenOnly();" />
+        </div>
+        <div class="field">
+          <label>截止时间（不含 t == end）</label>
+          <input class="m3-input mono ${winErr ? "err" : ""}" type="time" value="${state.windowEnd}" oninput="state.windowEnd=this.value;renderScreenOnly();" />
+        </div>
+      </div>
+      ${winErr ? `<div class="field-err">${winErr}</div>` : `
+        <div class="muted" style="font-size:11.5px;">到达截止时刻仍未触发将立即停服释放电量；不会在窗口外请求定位。</div>
+      `}
+      <div class="banner info" style="padding:8px 10px;">
+        <span class="banner-icon">🌐</span>
+        <div>当前生效时区：<strong>Asia/Shanghai (UTC+08:00)</strong>（跟随系统；变更时区自动重排闹钟）</div>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">工作日历模式</h3>
+      </div>
+      <div class="segmented">
+        <button class="seg-btn ${state.calendarMode === "custom" ? "active" : ""}" onclick="state.calendarMode='custom';renderScreenOnly();">自定义星期</button>
+        <button class="seg-btn ${state.calendarMode === "statutory" ? "active" : ""}" onclick="state.calendarMode='statutory';renderScreenOnly();">离线法定调休</button>
+      </div>
+
+      ${state.calendarMode === "custom" ? `
+        <div class="weekday-grid">
+          ${dayNames.map((d, idx) => {
+            const num = idx + 1;
+            const sel = state.weekdays.includes(num);
+            return `<button class="day-chip ${sel ? "selected" : ""}" onclick="toggleWeekday(${num})">周${d}</button>`;
+          }).join("")}
+        </div>
+        ${state.weekdays.length === 0 ? `
+          <div class="banner warning"><span class="banner-icon">⚠️</span><div>当前未勾选任何常规工作日，仅单日补班例外会触发监听。</div></div>
+        ` : `<div class="muted" style="font-size:12px;">已选 ${state.weekdays.length} 天/周，仅勾选工作日命中监听窗口。</div>`}
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="app-tile">
+            <div class="app-avatar">📅</div>
+            <div style="flex:1;">
+              <div style="font-weight:700;font-size:13px;">中国大陆法定调休离线包</div>
+              <div class="muted" style="font-size:11.5px;">内置版本 v2026.1 · 覆盖 2026-01-01 至 2026-12-31</div>
+            </div>
+            <span class="chip ${state.statutoryYearExpired ? "warning" : "success"}">${state.statutoryYearExpired ? "年份过期" : "有效"}</span>
+          </div>
+          ${state.statutoryYearExpired ? `
+            <div class="banner warning">
+              <span class="banner-icon">⚠️</span>
+              <div>当前系统年份超出离线日历覆盖范围。请导入新年度 JSON/TXT 离线包，或切回「自定义星期」，系统不会永久锁死。</div>
+            </div>
+          ` : ""}
+          <div class="btn-row">
+            <button class="m3-btn tonal" onclick="showSnack('已打开系统 SAF 选择器，导入离线日历包成功')">📂 导入离线日历 (SAF)</button>
+            <button class="m3-btn outlined" onclick="state.statutoryYearExpired=!state.statutoryYearExpired;renderScreenOnly();">${state.statutoryYearExpired ? "恢复有效态" : "模拟过期年份"}</button>
+          </div>
+        </div>
+      `}
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">单日例外管理</h3>
+          <div class="muted" style="font-size:11px;">优先级高于常规星期与离线法定日历</div>
+        </div>
+        <button class="m3-btn tonal" style="min-height:36px;padding:6px 12px;font-size:12px;" onclick="openAddExceptionModal()">+ 添加例外</button>
+      </div>
+      ${state.exceptions.length === 0 ? `
+        <div class="muted" style="text-align:center;padding:12px 0;">暂无单日请假或临时补班例外</div>
+      ` : state.exceptions.map(ex => `
+        <div class="exception-row">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="mono" style="font-weight:700;font-size:13px;">${ex.date}</span>
+              <span class="chip ${ex.type === "skip" ? "warning" : "success"}">${ex.type === "skip" ? "临时跳过" : "临时补班"}</span>
+            </div>
+            <div class="muted" style="font-size:11.5px;">${ex.note}</div>
+          </div>
+          <button class="icon-btn" aria-label="删除例外" onclick="deleteException(${ex.id})">🗑️</button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function toggleWeekday(num) {
+  if (state.weekdays.includes(num)) {
+    state.weekdays = state.weekdays.filter(d => d !== num);
+  } else {
+    state.weekdays.push(num);
+    state.weekdays.sort((a, b) => a - b);
+  }
+  renderScreenOnly();
+}
+
+function deleteException(id) {
+  state.exceptions = state.exceptions.filter(e => e.id !== id);
+  renderScreenOnly();
+  showSnack("已移除该单日例外");
+}
+
+function renderOffDuty() {
+  const sample1Start = 8 * 60 + 40;
+  const sample2Start = 9 * 60 + 25;
+  const sample1Due = computeOffDutyTargetMin(sample1Start);
+  const sample2Due = computeOffDutyTargetMin(sample2Start);
+
+  return `
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">上班提醒联动目标应用</h3>
+        <span class="chip ${state.targetAppMode === "none" ? "neutral" : (state.targetAppInstalled ? "success" : "error")}">
+          ${state.targetAppMode === "none" ? "仅提醒" : (state.targetAppInstalled ? "已安装" : "已卸载")}
+        </span>
+      </div>
+
+      <div class="app-tile">
+        <div class="app-avatar ${!state.targetAppInstalled && state.targetAppMode === "app" ? "missing" : ""}">
+          ${state.targetAppMode === "none" ? "🔔" : (state.targetAppInstalled ? state.targetAppName[0] : "!")}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:14px;">${state.targetAppName}</div>
+          <div class="muted mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;">
+            ${state.targetAppMode === "none" ? "点击上班通知仅记录到岗起点，不跳转外部应用" : state.targetAppPkg}
+          </div>
+        </div>
+      </div>
+
+      ${state.targetAppMode === "app" && !state.targetAppInstalled ? `
+        <div class="banner error">
+          <span class="banner-icon">🚫</span>
+          <div><strong>未找到所选应用</strong>：点击通知将弹窗提示并回落主页，且不静默写入下班计时。请重新选择应用或改为“仅提醒”。</div>
+        </div>
+      ` : ""}
+
+      <div class="btn-row">
+        <button class="m3-btn tonal" onclick="openAppPickerSheet()">📱 选择已安装应用</button>
+        <button class="m3-btn outlined" onclick="openManualPkgModal()">⌨️ 手动输入包名</button>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">下班满时提醒</h3>
+          <div class="muted" style="font-size:11.5px;">纯计时调度，不额外开启定位耗电</div>
+        </div>
+        <button class="m3-switch ${state.offDutyEnabled ? "on" : ""}" onclick="state.offDutyEnabled=!state.offDutyEnabled;renderScreenOnly();"></button>
+      </div>
+
+      <div style="${state.offDutyEnabled ? "" : "opacity:0.45;pointer-events:none;"}display:flex;flex-direction:column;gap:12px;">
+        <div class="divider"></div>
+        <div>
+          <div style="font-weight:600;font-size:13.5px;margin-bottom:6px;">最低工时时长</div>
+          <div class="grid-2">
+            <div class="field">
+              <label>小时（0–16）</label>
+              <input class="m3-input mono" type="number" min="0" max="16" value="${state.workHours}" oninput="state.workHours=Math.min(16,Math.max(0,Number(this.value)||0));renderScreenOnly();" />
+            </div>
+            <div class="field">
+              <label>分钟（0–59）</label>
+              <input class="m3-input mono" type="number" min="0" max="59" value="${state.workMinutes}" oninput="state.workMinutes=Math.min(59,Math.max(0,Number(this.value)||0));renderScreenOnly();" />
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="card-head">
+          <div>
+            <div style="font-weight:600;font-size:13.5px;">启用最早下班时刻兜底</div>
+            <div class="muted" style="font-size:11.5px;">${state.useEarliestFloor ? "公式：max(起点 + 工时, 最早时刻)" : "公式：起点 + 工时"}</div>
+          </div>
+          <button class="m3-switch ${state.useEarliestFloor ? "on" : ""}" onclick="state.useEarliestFloor=!state.useEarliestFloor;renderScreenOnly();"></button>
+        </div>
+
+        ${state.useEarliestFloor ? `
+          <div class="field">
+            <label>最早下班时刻</label>
+            <input class="m3-input mono" type="time" value="${state.earliestOffDuty}" oninput="state.earliestOffDuty=this.value;renderScreenOnly();" />
+          </div>
+        ` : ""}
+
+        <div class="banner info" style="flex-direction:column;gap:4px;">
+          <div style="font-weight:700;">🧮 规则实时试算</div>
+          <div class="mono" style="font-size:12px;">• 若 08:40 到岗 → <strong>${sample1Due >= 1440 ? "次日(过期不发)" : minToHHMM(sample1Due)}</strong> 提醒</div>
+          <div class="mono" style="font-size:12px;">• 若 09:25 到岗 → <strong>${sample2Due >= 1440 ? "次日(过期不发)" : minToHHMM(sample2Due)}</strong> 提醒</div>
+          <div style="font-size:11px;opacity:0.88;margin-top:2px;">仅首次点击正式上班通知触发计时，重复点击不顺延；跨过次日 00:00 过期不补发。</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDiag() {
+  let diagResultHtml = `<div class="muted">单次主动定位探测，用于核验信号、精度与围栏距离，绝不触发正式去重或下班计时。</div>`;
+  if (state.diagState === "loading") {
+    const pct = Math.min(100, Math.round((state.diagElapsed / 20) * 100));
+    diagResultHtml = `
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;">
+          <span>正在请求 GPS / Network 新定位…</span>
+          <span class="mono">${pad2(state.diagElapsed)}s / 20s</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  } else if (state.diagState === "fresh_pass") {
+    diagResultHtml = `
+      <div class="banner success" style="flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+          <strong>✅ 命中围栏（满足保守判定）</strong>
+          <span class="chip success">新定位</span>
+        </div>
+        <div class="mono" style="font-size:11.5px;">来源: GPS · 点龄: 1.2s · 距目标: 142m · 精度: ±18m</div>
+        <div class="mono" style="font-size:11.5px;">保守校验: 142 + 18 = 160m &lt;= ${state.radius}m ✓</div>
+      </div>
+    `;
+  } else if (state.diagState === "cached_reject") {
+    diagResultHtml = `
+      <div class="banner warning" style="flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+          <strong>⚠️ 已拒收定位点</strong>
+          <span class="chip warning">系统缓存（已拒绝）</span>
+        </div>
+        <div class="mono" style="font-size:11.5px;">来源: Network · 时间早于订阅启动 · 点龄: 78s</div>
+        <div style="font-size:11.5px;">正式引擎严格拒绝订阅前缓存与超 60s 旧点，避免假到达误报。</div>
+      </div>
+    `;
+  } else if (state.diagState === "mock_reject") {
+    diagResultHtml = `
+      <div class="banner warning" style="flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+          <strong>⚠️ 已拒收模拟位置</strong>
+          <span class="chip warning">Mock（已拒绝）</span>
+        </div>
+        <div style="font-size:11.5px;">检测到 isFromMockProvider = true，引擎自动拦截。</div>
+      </div>
+    `;
+  } else if (state.diagState === "no_perm") {
+    diagResultHtml = `
+      <div class="banner error">
+        <span class="banner-icon">🛑</span>
+        <div><strong>无定位权限拦截</strong>：尚未授予精确位置权限，已阻断定位请求。请前往首页完成授权。</div>
+      </div>
+    `;
+  }
+
+  const filteredLogs = state.logFilter === "all" ? state.logs : state.logs.filter(l => l.cat === state.logFilter);
+
+  return `
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">实时定位诊断</h3>
+        <span class="muted" style="font-size:11px;">超时 20s</span>
+      </div>
+      ${diagResultHtml}
+      <div class="btn-row">
+        ${state.diagState === "loading"
+          ? `<button class="m3-btn danger-tonal" onclick="stopDiagDemo()">取消探测</button>`
+          : `<button class="m3-btn filled" onclick="startDiagDemo()">📡 开始实时定位诊断</button>`
+        }
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <span class="muted" style="font-size:11px;align-self:center;">快速查看状态：</span>
+        <button class="day-chip ${state.diagState==='fresh_pass'?'selected':''}" style="min-height:28px;font-size:11px;" onclick="setDiagState('fresh_pass')">新定位</button>
+        <button class="day-chip ${state.diagState==='cached_reject'?'selected':''}" style="min-height:28px;font-size:11px;" onclick="setDiagState('cached_reject')">缓存拒绝</button>
+        <button class="day-chip ${state.diagState==='mock_reject'?'selected':''}" style="min-height:28px;font-size:11px;" onclick="setDiagState('mock_reject')">模拟拒绝</button>
+        <button class="day-chip ${state.diagState==='no_perm'?'selected':''}" style="min-height:28px;font-size:11px;" onclick="setDiagState('no_perm')">无权限</button>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">测试通知与渠道声音</h3>
+      </div>
+      <div class="banner info">
+        <span class="banner-icon">🛡️</span>
+        <div><strong>仅测试用途</strong>：发送测试通知绝不计入当日正式上班去重，也不会创建或改写正式下班计时（AC-11）。</div>
+      </div>
+      <div class="btn-row">
+        <button class="m3-btn tonal" onclick="fireTestNotif('on')">🔔 测试上班通知</button>
+        <button class="m3-btn tonal" onclick="fireTestNotif('off')">🌇 测试下班通知</button>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${[
+          { name: "上班到岗提醒渠道", sub: "高优先级 · 自定义铃声与震动" },
+          { name: "下班满时提醒渠道", sub: "高优先级 · 自定义铃声与震动" },
+          { name: "后台监听状态渠道", sub: "静音低干扰前台服务通知" }
+        ].map(c => `
+          <div class="perm-row">
+            <div class="perm-info">
+              <div class="perm-name">${c.name}</div>
+              <div class="perm-desc">${c.sub}</div>
+            </div>
+            <button class="perm-action" onclick="showSnack('已直达系统通知渠道设置：${c.name}')">渠道设置</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">配置 JSON 导入 / 导出（SAF）</h3>
+        <span class="chip neutral">零存储权限</span>
+      </div>
+      <div class="muted" style="font-size:12px;">经由系统文件选择器本地读写规则配置，不含云同步。</div>
+      ${state.importError ? `
+        <div class="banner error">
+          <span class="banner-icon">❌</span>
+          <div>${state.importError}</div>
+        </div>
+      ` : ""}
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="openExportPreview()">📤 导出配置 JSON</button>
+        <button class="m3-btn outlined" onclick="simulateImport(true)">📥 导入配置 JSON</button>
+      </div>
+      <button class="m3-btn text" style="font-size:11.5px;min-height:28px;color:var(--m3-error);align-self:flex-start;" onclick="simulateImport(false)">模拟损坏 JSON 导入拦截（AC-16）</button>
+    </div>
+
+    <div class="m3-card">
+      <div class="card-head">
+        <h3 class="card-title">本地诊断日志</h3>
+        <button class="m3-btn text" style="font-size:12px;min-height:32px;" onclick="confirmClearLogs()">清空日志</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${[
+          { k: "all", t: "全部" },
+          { k: "loc", t: "定位" },
+          { k: "sch", t: "调度" },
+          { k: "warn", t: "过滤" },
+          { k: "err", t: "异常" }
+        ].map(f => `<button class="day-chip ${state.logFilter === f.k ? "selected" : ""}" style="min-height:30px;font-size:11px;" onclick="state.logFilter='${f.k}';renderScreenOnly();">${f.t}</button>`).join("")}
+      </div>
+      <div class="log-box">
+        ${filteredLogs.length === 0 ? `<div class="muted" style="text-align:center;padding:12px;">暂无诊断日志（当日正式去重状态已安全保留）</div>` :
+          filteredLogs.map(l => `<div class="log-line"><span class="muted">${l.time}</span> <span class="log-tag ${l.cat}">${l.tag}</span>${l.msg}</div>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function setDiagState(s) {
+  stopDiagDemo(false);
+  state.diagState = s;
+  renderScreenOnly();
+}
+
+function startDiagDemo() {
+  stopDiagDemo(false);
+  if (!state.perms.fineLocation) {
+    state.diagState = "no_perm";
+    renderScreenOnly();
+    return;
+  }
+  state.diagState = "loading";
+  state.diagElapsed = 1;
+  renderScreenOnly();
+  state.diagTimer = setInterval(() => {
+    state.diagElapsed += 1;
+    if (state.diagElapsed >= 4) {
+      stopDiagDemo(false);
+      state.diagState = "fresh_pass";
+      addLog("loc", "定位", "实时诊断完成：GPS 新定位 142m (±18m)，仅诊断未写入正式去重");
+      renderScreenOnly();
+    } else {
+      renderScreenOnly();
+    }
+  }, 500);
+}
+
+function stopDiagDemo(resetToIdle = true) {
+  if (state.diagTimer) { clearInterval(state.diagTimer); state.diagTimer = null; }
+  if (resetToIdle) { state.diagState = "idle"; renderScreenOnly(); }
+}
+
+function fireTestNotif(type) {
+  if (type === "on") {
+    showNotif(
+      "到点打 · 上班提醒渠道 [测试]",
+      "[测试] 已到达「" + (state.placeName || "示例办公点") + "」",
+      "仅测试效果，绝不写入当日正式去重与下班计时。"
+    );
+    addLog("sch", "调度", "发送测试上班通知（隔离模式，未写入正式状态）");
+  } else {
+    showNotif(
+      "到点打 · 下班提醒渠道 [测试]",
+      "[测试] 已满工时，可以下班啦",
+      "仅测试效果，不影响正式下班倒计时与闹钟。"
+    );
+    addLog("sch", "调度", "发送测试下班通知（隔离模式，未修改正式计时）");
+  }
+  renderScreenOnly();
+}
+
+function openExportPreview() {
+  const payload = {
+    schemaVersion: 1,
+    place: { name: state.placeName || "示例办公点", lat: state.lat, lon: state.lon, radiusMeters: state.radius, maxAccuracyMeters: state.maxAccuracy, conservativeMode: state.conservative },
+    schedule: { calendarMode: state.calendarMode, weekdays: state.weekdays, windowStart: state.windowStart, windowEnd: state.windowEnd, exceptions: state.exceptions.length },
+    offDuty: { enabled: state.offDutyEnabled, workDurationMinutes: state.workHours * 60 + state.workMinutes, useEarliestFloor: state.useEarliestFloor, earliestOffDutyTime: state.earliestOffDuty },
+    targetAppPackage: state.targetAppMode === "none" ? null : state.targetAppPkg
+  };
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:16px;font-weight:700;">📤 SAF 本地导出预览（JSON）</div>
+      <pre class="log-box" style="margin:0;white-space:pre-wrap;max-height:220px;">${JSON.stringify(payload, null, 2)}</pre>
+      <div class="btn-row">
+        <button class="m3-btn filled" onclick="closeModal();showSnack('已通过系统 SAF 保存到本地文件');">关闭</button>
+      </div>
+    </div>
+  `, true);
+}
+
+function simulateImport(valid) {
+  if (valid) {
+    state.importError = "";
+    addLog("sch", "调度", "通过 SAF 成功导入规则配置 JSON 并校验通过");
+    showSnack("配置 JSON 导入成功，所有规则已完整还原");
+  } else {
+    state.importError = "导入失败：JSON 格式损坏或字段越界（radiusMeters 非法），现有配置未被破坏。";
+    addLog("err", "异常", "SAF 导入损坏 JSON 被原子拦截，保留现有配置");
+  }
+  renderScreenOnly();
+}
+
+function confirmClearLogs() {
+  openModal(`
+    <div class="phone-dialog">
+      <div style="font-size:17px;font-weight:700;">清空本地诊断日志？</div>
+      <div class="muted">仅清空排查记录，<strong>绝不影响当日正式上班去重与正在进行的下班倒计时</strong>。</div>
+      <div class="btn-row">
+        <button class="m3-btn outlined" onclick="closeModal()">取消</button>
+        <button class="m3-btn danger-tonal" onclick="state.logs=[];closeModal();renderScreenOnly();showSnack('诊断日志已清空（正式去重状态已保留）');">确认清空</button>
+      </div>
+    </div>
+  `, true);
+}
+
+// ======== Right Inspector Panel ========
+const TAB_SPECS = {
+  home: {
+    title: "1. 首页（总览与控制）— Compose M3 & AC 要点",
+    items: [
+      "<strong>总开关拦截（AC-03）</strong>：未配置有效经纬度或缺少 4 项必选权限时阻断开启，弹窗引导至地点配置或高亮权限卡。",
+      "<strong>上班状态三态分离（AC-09）</strong>：严格区分「未触发」「已预占·提交结果不确定」「已提交（明确标注不代表已听到）」。",
+      "<strong>下班倒计时与手动补记（AC-10/12/13）</strong>：等宽数字防跳动；提供「手动记录/修正今日到岗时间」弹窗实时重算；跨日明确灰态过期不补发。",
+      "<strong>目标应用降级与隔离（AC-08/11）</strong>：已卸载应用展示红色降级横幅；主页快捷打开附注不计入下班计时。",
+      "<strong>权限健康卡</strong>：4 项阻断级权限 + 电池优化非阻断建议，均提供一键直达系统设置。"
+    ]
+  },
+  place: {
+    title: "2. 地点围栏配置页 — Compose M3 & AC 要点",
+    items: [
+      "<strong>零地图 SDK 矢量示意</strong>：使用 Compose <code>Canvas</code> 绘制外圈半径与内圈保守有效区（R - maxAccuracy），纯本地且直观。",
+      "<strong>双快捷采集（AC-04）</strong>：「一键获取当前位置」（20s 加载态 + 权限校验）与「粘贴 lat,lon 自动解析」。",
+      "<strong>严格合法性校验（AC-04）</strong>：拦截纬度 [-90,90]、经度 [-180,180]、半径 [50,1000m]、精度 [20,300m] 越界输入并禁用保存。",
+      "<strong>保守判定说明（AC-07）</strong>：默认开启，清晰展示 <code>distance + accuracy &lt;= radius</code>；当精度阈值不小于半径时给出防误配提示。"
+    ]
+  },
+  schedule: {
+    title: "3. 工作日历与监听窗页 — Compose M3 & AC 要点",
+    items: [
+      "<strong>边界清晰与防呆（AC-06）</strong>：明示「含开始时刻、不含截止时刻」；校验 <code>start &lt; end</code> 且跨度 <code>&gt;= 5min</code>。",
+      "<strong>时区可视化（AC-14）</strong>：展示当前跟随系统时区，说明切换时区或改时间后 <code>BootReceiver</code> 自动重排闹钟。",
+      "<strong>双日历模式（AC-05 / F-11）</strong>：M3 <code>SingleChoiceSegmentedButtonRow</code> 切换自定义星期与离线法定调休；过期年份提示导入 SAF 或切换，永不锁死。",
+      "<strong>单日例外（F-09）</strong>：支持添加/删除「临时跳过」与「临时补班」，显式注明优先级最高。"
+    ]
+  },
+  offduty: {
+    title: "4. 联动应用与下班规则页 — Compose M3 & AC 要点",
+    items: [
+      "<strong>合规应用选择（AC-08 / AC-02）</strong>：基于 <code>ACTION_MAIN + CATEGORY_LAUNCHER</code> 弹出带搜索框的 <code>ModalBottomSheet</code>，内置「仅提醒不打开」与手动包名输入。",
+      "<strong>已卸载降级态（AC-08）</strong>：目标包名不存在时页面醒目提示并给出重选/仅提醒快捷修复，点击通知不崩溃。",
+      "<strong>下班独立开关与试算（AC-10）</strong>：最低工时（0h0m–16h0m）+ 最早下班时刻开关，实时展示两组算例与不顺延/不跨日补发说明。"
+    ]
+  },
+  diag: {
+    title: "5. 诊断与工具页 — Compose M3 & AC 要点",
+    items: [
+      "<strong>实时定位诊断（AC-15）</strong>：20s 倒计时进度条，准确展示来源/距离/精度/点龄，并以色彩与胶囊区分「新定位」与「系统缓存/模拟拒绝」及「无权限拦截」。",
+      "<strong>测试严格隔离（AC-11）</strong>：顶部蓝色隔离横幅明示测试上班/下班通知绝不写入正式去重与下班计时；提供 3 路通知渠道直达设置。",
+      "<strong>SAF 导入导出（AC-16）</strong>：零存储权限读写 JSON；损坏 JSON 导入失败时原子保留现有配置。",
+      "<strong>日志管理（F-08）</strong>：分类筛选 + 清空确认弹窗明确声明保留当日正式去重状态。"
+    ]
+  }
+};
+
+function renderContextSpec() {
+  const s = TAB_SPECS[state.tab];
+  document.getElementById("contextSpecTitle").textContent = s.title;
+  document.getElementById("contextSpecList").innerHTML = s.items.map(i => `<li>${i}</li>`).join("");
+}
+
+function renderSwatches() {
+  const isDark = state.m3Theme === "dark";
+  document.getElementById("paletteModeLabel").textContent = isDark ? "Dark 深色" : "Light 浅色";
+  const tokens = isDark ? [
+    { name: "Primary", hex: "#88D6C3" },
+    { name: "PrimaryCtr", hex: "#005144" },
+    { name: "Surface", hex: "#0E1513" },
+    { name: "SurfaceLow", hex: "#171D1B" },
+    { name: "Success", hex: "#6DD58C" },
+    { name: "Warning", hex: "#FFB870" },
+    { name: "Error", hex: "#FFB4AB" },
+    { name: "Info", hex: "#9ECAFF" }
+  ] : [
+    { name: "Primary", hex: "#146B5C" },
+    { name: "PrimaryCtr", hex: "#A4F2DF" },
+    { name: "Surface", hex: "#F5FBF8" },
+    { name: "SurfaceLow", hex: "#EFF5F2" },
+    { name: "Success", hex: "#146C2E" },
+    { name: "Warning", hex: "#8A5000" },
+    { name: "Error", hex: "#BA1A1A" },
+    { name: "Info", hex: "#0061A4" }
+  ];
+  document.getElementById("tokenSwatches").innerHTML = tokens.map(t => `
+    <div class="swatch">
+      <div class="swatch-color" style="background:${t.hex};"></div>
+      <div class="swatch-meta">
+        <strong>${t.name}</strong>
+        <span class="mono" style="opacity:0.75;">${t.hex}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+const TOP_TITLES = {
+  home: "到点打",
+  place: "地点围栏",
+  schedule: "工作日历与窗口",
+  offduty: "联动与下班规则",
+  diag: "诊断与工具"
+};
+
+function renderScreenOnly() {
+  const container = document.getElementById("screenContainer");
+  if (state.tab === "home") container.innerHTML = renderHome();
+  else if (state.tab === "place") container.innerHTML = renderPlace();
+  else if (state.tab === "schedule") container.innerHTML = renderSchedule();
+  else if (state.tab === "offduty") container.innerHTML = renderOffDuty();
+  else if (state.tab === "diag") container.innerHTML = renderDiag();
+}
+
+function renderAll() {
+  document.getElementById("topBarTitle").textContent = TOP_TITLES[state.tab];
+  document.querySelectorAll(".nav-item").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-tab") === state.tab);
+  });
+  renderScreenOnly();
+  renderContextSpec();
+  renderSwatches();
+}
+
+// Live 1s countdown ticker when counting
+setInterval(() => {
+  if (state.offDutyStatus === "counting" && state.countdownRemainSec > 0) {
+    state.countdownRemainSec -= 1;
+    const el = document.getElementById("liveCountdown");
+    if (el) el.textContent = formatCountdown(state.countdownRemainSec);
+  }
+}, 1000);
+
+renderAll();
+</script>
+</body>
+</html>
