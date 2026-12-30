@@ -6,3 +6,6 @@
 - CI 直接调用 runner 的 sdkmanager。不要依赖 setup-android@v3 默认安装的旧 tools 包，首次 CI 报 Failed to find package 'tools'。
 - domain 以单调时钟纳秒过滤定位点，窗口为本地时间左闭右开，工时按实际经过的分钟计算。配置与导入年历在 data 包用同一份 Preferences DataStore 的独立键保存。JSON 配置不含去重、总开关或计时状态。
 - 内置年历见 app/src/main/assets/calendar/china-mainland.json，来源为[国务院公报](https://www.gov.cn/gongbao/2025/issue_12406/material/gwygb202532.pdf#page=18)。导入支持同结构 JSON 或 UTF-8 TXT（逐行 formatVersion=1、version=版本、year=年份、holiday=日期 或 workday=日期）。日期用 YYYY-MM-DD，新包只覆盖所含年度。未知年份不猜测法定工作日，单日例外优先。
+- runtime.ShiftRuntime 是进程内唯一调度入口。配置、手动修正、正式点击和系统事件串行执行，通知前必须先写入 RunStore，结果不确定时不重试。停用用独立 SharedPreferences 同步提交取消意图，系统清理与 DataStore 同时成功才清除。清空日志只能操作日志键。
+- 开机等广播仅重排精确闹钟，只有窗口启动闹钟可拉起前台定位。Android 的[后台启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)要求检查后台定位和系统授权。测试通知、手动打开和正式点击不得共用计时入口。
+- Windows Host 上默认 FileStorage 用 File.renameTo 覆盖已有文件会失败。多次落盘重开测试用 DataStore 的 OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) 保持原子替换，Android 生产代码仍用标准 preferencesDataStore。
