@@ -10,7 +10,7 @@
 - 开机等广播仅重排精确闹钟，只有窗口启动闹钟可拉起前台定位。Android 的[后台启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)要求检查后台定位和系统授权。测试通知、手动打开和正式点击不得共用计时入口。
 - Windows Host 上默认 FileStorage 用 File.renameTo 覆盖已有文件会失败。多次落盘重开测试用 DataStore 的 OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) 保持原子替换，Android 生产代码仍用标准 preferencesDataStore。
 - UI 由 MainActivity 处理权限/系统选择器，ShiftViewModel 在 IO 调度器收集 Dashboard，配置保存走 ShiftRuntime.update 以重排闹钟。导航 600dp 起切换侧栏，间距与语义色在 ui/theme。仅依赖 material-icons-core，额外四个图标在 ui/Glyphs.kt，完整扩展包曾使 Debug APK 增加约 37 MB。
-- 定位暂不可用时在监听窗内 10 分钟后再次检查，若超出窗口则保留下个工作日的启动闹钟。精确闹钟授权恢复由系统广播触发重排。
+- 定位暂不可用时在监听窗内 10 分钟后再次检查，若超出窗口则保留下个工作日的启动闹钟。精确闹钟授权恢复由 BootReceiver 和 MainActivity.onResume 双路径触发同一 ShiftRuntime.recover()。#23 在荣耀 API 37 上确认，未开自启动且进程结束时系统可能跳过授权广播。冷启动时权限可能已恢复，不能只在检测到权限变化时才对账。
 - 备份只读写配置，含用户选定的位置和目标应用，必须在导出前提示妥善保管。SAF 文档最大 1 MiB，先完成 UTF-8 解码和字段校验，再进入 DataStore 事务。诊断探测与监听服务独立订阅，只有正式到岗通知点击成功才能自动记起点。
 - 配置 JSON 版本 2 保存 HolidayRegion 和公开 HTTPS 地址，版本 1 兼容中国大陆预设。CHINA_STATUTORY 是历史模式枚举值，实际地区取自 CalendarRules.region。文件和响应限 1 MiB，APK 单独流式下载。
 - PublicHttps 使用 10 秒连接及读取超时，只有 GitHub Release 资产允许跳转到受信任的 HTTPS 资产域名。私有仓库的匿名请求可能返回 404，不配置凭据。已完成的包固定为 cacheDir/updates/ShiftCue.apk，仅以 FileProvider 只读 URI 交给系统安装器。AndroidX 的目录匹配在 Windows Host 上无法匹配反斜杠，因此本地验证编译后的 XML、越界拒绝和安装 Intent，Linux CI 还验证真实 URI。
