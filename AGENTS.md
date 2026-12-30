@@ -16,3 +16,4 @@
 - PublicHttps 使用 10 秒连接及读取超时，只有 GitHub Release 资产允许跳转到受信任的 HTTPS 资产域名。私有仓库的匿名请求可能返回 404，不配置凭据。已完成的包固定为 cacheDir/updates/ShiftCue.apk，仅以 FileProvider 只读 URI 交给系统安装器。AndroidX 的目录匹配在 Windows Host 上无法匹配反斜杠，因此本地验证编译后的 XML、越界拒绝和安装 Intent，Linux CI 还验证真实 URI。
 - `./gradlew testDebugUnitTest --tests '*UiSmokeTest'` 在 Robolectric API 34 验证首启拦截、Activity 重建、320dp/1.5 倍字号和 840dp 夜间横屏。首跑需要 Maven Central 的测试运行时，依赖不进入 APK。
 - 渠道创建仍申请 IMPORTANCE_HIGH。#19 的荣耀 API 37 实测新装用户未改设置时系统也会返回 IMPORTANCE_DEFAULT。通知是否可用只看运行时授权、应用总通知和渠道是否关闭，声音与横幅仅作建议。总开关检查两条提醒渠道，单次发送只检查对应渠道；首页和诊断共用恢复到前台时获取的 NotificationHealth。
+- #20 的单日例外类型表单在 390dp Robolectric 环境会在 320 和 390 两种宽度间反复测量。保留关闭平台默认宽度和 24dp 水平留白。例外类型表和备注表的草稿必须使用不同的字段标识，两张空表初始文本相同，重建时曾导致 DayException 被读作 String。回归用 `./gradlew.bat testDebugUnitTest --tests '*ExceptionDialogTest' --tests '*NotificationChannelTest' --tests '*ChannelUiTest'`。
