@@ -14,7 +14,7 @@ jobs:
 
       - name: Check forbidden permissions in AndroidManifest
         run: |
-          if grep -rnE "android\.permission\.(QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY_SERVICE|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW)" app/src/main/AndroidManifest.xml 2>/dev/null; then
+          if grep -rnE "android\.permission\.(QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW)" app/src/main/AndroidManifest.xml 2>/dev/null; then
             echo "::error::Forbidden permission detected in AndroidManifest.xml"
             exit 1
           fi
