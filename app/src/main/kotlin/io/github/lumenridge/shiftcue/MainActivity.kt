@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A cold start may be the first callback after a missed alarm-permission broadcast.
+        // Reconcile on every resume, even when no previous permission snapshot exists.
         model.refresh()
     }
 

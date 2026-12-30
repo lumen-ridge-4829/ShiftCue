@@ -87,4 +87,21 @@ class UiSmokeTest {
         onNodeWithText("节假日更新地址").performTextReplacement("https://example.org/calendar.json")
         onNodeWithText("在线刷新节假日数据").assertIsEnabled()
     }
+
+    @Test fun healthExplainsReturningAfterAlarmAccessAndOptionalStartupSettings(): Unit = with(rule) {
+        waitUntil(15000) { onAllNodesWithText("概览").fetchSemanticsNodes().isNotEmpty() }
+        val list = onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("权限健康检查"))
+        onNodeWithText("返回本应用一次", substring = true)
+            .performScrollTo().assertIsDisplayed()
+            .assert(hasText("闹钟和提醒", substring = true) and hasText("拦截", substring = true))
+        onNodeWithText("应用启动管理", substring = true)
+            .performScrollTo().assertIsDisplayed()
+            .assert(hasText("无限制", substring = true) and hasText("自启动", substring = true) and
+                hasText("后台活动", substring = true))
+        onNodeWithContentDescription("检查精确闹钟").performScrollTo().performClick()
+        val intent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        org.junit.Assert.assertEquals(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, intent.action)
+        org.junit.Assert.assertEquals("package:${activity.packageName}", intent.dataString)
+    }
 }

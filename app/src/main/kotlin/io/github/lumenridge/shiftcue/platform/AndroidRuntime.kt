@@ -14,9 +14,9 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-class ShiftApplication : Application() {
+open class ShiftApplication : Application() {
     val port by lazy { AndroidRuntime(this) }
-    val runtime by lazy { ShiftRuntime(port) }
+    open val runtime by lazy { ShiftRuntime(port) }
 }
 
 val Context.shiftRuntime get() = (applicationContext as ShiftApplication).runtime
