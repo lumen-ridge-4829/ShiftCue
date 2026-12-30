@@ -31,6 +31,11 @@ data class CalendarRefresh(
     val failed: Boolean = false,
 )
 
+data class PermissionHealth(
+    val checks: List<Boolean> = List(5) { false },
+    val notifications: NotificationHealth? = null,
+)
+
 data class Dashboard(
     val config: ShiftCueConfig,
     val state: RunState,
@@ -54,7 +59,7 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
     )
     private val notices = Channel<String>(Channel.BUFFERED)
     val messages = notices.receiveAsFlow()
-    val health = MutableStateFlow(List(5) { false })
+    val health = MutableStateFlow(PermissionHealth())
     val dirty = MutableStateFlow(false)
     val apps = MutableStateFlow<List<LaunchableApp>?>(null)
     val calendarRefresh = MutableStateFlow(CalendarRefresh())
@@ -91,7 +96,8 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
 
     fun refresh() {
         perform {
-            health.value = port.health()
+            val alerts = ReminderNotifications.health(app)
+            health.value = PermissionHealth(port.health(alerts), alerts)
             engine.recover()
         }
         perform { apps.value = TargetApps.list(app) }

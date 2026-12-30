@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.lumenridge.shiftcue.data.LocalCalendar
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
@@ -54,8 +55,9 @@ fun ScheduleScreen(
     var end by rememberFormField(rules.windowEnd)
     var mode by rememberFormField(calendar.mode)
     var weekdays by rememberFormField(calendar.weekdays)
-    var exceptions by rememberFormField(calendar.exceptions)
-    var notes by rememberFormField(rules.exceptionNotes)
+    // Both maps start as "{}". Keep their drafts distinct when only an exception is saved.
+    var exceptions by rememberFormField(calendar.exceptions, "exceptions")
+    var notes by rememberFormField(rules.exceptionNotes, "exceptionNotes")
     var draftRegion by rememberFormField(calendar.region)
     var sourceDrafts by rememberFormField(mapOf(calendar.region to calendar.sourceUrl.orEmpty()))
     var editingStart by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -366,8 +368,8 @@ private val HolidayRegion.displayName: String
 // A tab may be restored after a backup import. Scope its saved draft to the
 // original field value, including across process death where enum hashes change.
 @Composable
-internal fun <T> rememberFormField(saved: T): MutableState<T> =
-    key(saved.toString()) { rememberSaveable(saved) { mutableStateOf(saved) } }
+internal fun <T> rememberFormField(saved: T, field: String = ""): MutableState<T> =
+    key(field, saved.toString()) { rememberSaveable(saved) { mutableStateOf(saved) } }
 
 @Composable
 private fun WindowTime(
@@ -442,6 +444,9 @@ private fun ExceptionDialog(
     var note by rememberSaveable(date) { mutableStateOf(notes[date].orEmpty()) }
     val existing = date in exceptions
     AlertDialog(
+        // Keep the form width stable when the platform retries measurement at the full screen width.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 24.dp),
         onDismissRequest = onDismiss,
         title = { Text(if (existing) "修改单日例外" else "添加单日例外") },
         text = {
