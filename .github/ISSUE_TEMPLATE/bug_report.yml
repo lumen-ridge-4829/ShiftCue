@@ -1,0 +1,43 @@
+name: Bug Report
+description: 提交功能缺陷、状态机异常、兼容性问题或隐私/权限违规
+title: "[Bug] "
+labels: ["type:bug"]
+body:
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 严重级别
+      options:
+        - P0-blocker（崩溃/核心不可用/隐私权限违规）
+        - P1-critical（主流程错误/状态机或计时错误）
+        - P2-normal（边界交互或 UI 瑕疵）
+        - P3-minor（文案或轻微建议）
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 设备与环境
+      placeholder: 例如：Android 16 (API 36) / Commit SHA / Build Variant
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: 预期结果 vs 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志 / 截图 / 相关 AC 或 PR
+      description: 注意：贴日志与截图前务必脱敏，勿暴露真实地址或坐标

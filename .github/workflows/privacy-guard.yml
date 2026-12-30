@@ -1,0 +1,34 @@
+name: Privacy & Compliance Guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  privacy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check forbidden permissions in AndroidManifest
+        run: |
+          if grep -rnE "android\.permission\.(INTERNET|QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY_SERVICE)" app/src/main/AndroidManifest.xml 2>/dev/null; then
+            echo "::error::Forbidden permission detected in AndroidManifest.xml"
+            exit 1
+          fi
+
+      - name: Check forbidden legacy or hardcoded target references
+        run: |
+          if grep -rnE --exclude-dir=.git --exclude-dir=.github --exclude='*.md' "com\.ss\.android\.lark|com\.minis\.feishuarrival|/var/minis/" . 2>/dev/null; then
+            echo "::error::Hardcoded legacy package or path detected in source tree"
+            exit 1
+          fi
+
+      - name: Check no keystore or signing secrets committed
+        run: |
+          if find . -maxdepth 4 \( -name '*.jks' -o -name '*.keystore' -o -name '*.p12' \) | grep -q .; then
+            echo "::error::Keystore or signing secret file committed!"
+            exit 1
+          fi

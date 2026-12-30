@@ -1,0 +1,26 @@
+name: Feature / Task
+description: 提交需求特性、设计交付或工程开发任务
+title: "[Feat] "
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景与目标
+      description: 简述要解决的场景以及关联的 PRD / AC 条目
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 实现范围与边界
+      description: 明确本期包含与不包含的内容
+    validations:
+      required: true
+  - type: textarea
+    id: ac
+    attributes:
+      label: 验收标准（AC）
+      description: 列出可逐条验证的检查项
+    validations:
+      required: true
