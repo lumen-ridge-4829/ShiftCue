@@ -15,6 +15,7 @@ android {
         versionCode = 1
         versionName = "1.0.0-dev"
     }
+    sourceSets["test"].resources.srcDir("src/main/assets")
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,5 +36,8 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("debug")
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
 }
