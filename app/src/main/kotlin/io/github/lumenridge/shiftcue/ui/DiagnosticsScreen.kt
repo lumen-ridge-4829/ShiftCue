@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
@@ -56,6 +55,8 @@ import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.platform.LocationProbe
 import io.github.lumenridge.shiftcue.platform.ProbeResult
 import io.github.lumenridge.shiftcue.platform.ReminderNotifications
+import io.github.lumenridge.shiftcue.platform.NotificationHealth
+import io.github.lumenridge.shiftcue.platform.ReminderChannel
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -65,6 +66,7 @@ import kotlinx.coroutines.job
 @Composable
 internal fun DiagnosticsScreen(
     updates: UpdateFlow,
+    notifications: NotificationHealth?,
     config: ShiftCueConfig,
     focusNotifications: Boolean,
     logs: List<String>,
@@ -166,7 +168,7 @@ internal fun DiagnosticsScreen(
                 }
             }
         }
-        item("notifications") { NotificationTools(onTest) }
+        item("notifications") { NotificationTools(notifications, onTest) }
         item("updates") { UpdateCard(updateState, updates) }
         item("config") {
             SectionCard("配置导出与导入") {
@@ -265,7 +267,7 @@ private fun Double.readout(limit: Int? = null): String {
 private val toolPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
 
 @Composable
-private fun NotificationTools(onTest: (Boolean) -> Unit) {
+private fun NotificationTools(notifications: NotificationHealth?, onTest: (Boolean) -> Unit) {
     SectionCard("测试通知与渠道声音") {
         Banner("测试隔离保证：以下测试通知仅用于校验声音、横幅与跳转，绝不写入当日正式去重，也不会创建或修改正式下班计时。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,27 +283,25 @@ private fun NotificationTools(onTest: (Boolean) -> Unit) {
             ) { Text("发送测试下班通知", textAlign = TextAlign.Center) }
         }
         HorizontalDivider()
-        ChannelRow("上班到岗提醒", ReminderNotifications.ARRIVAL)
-        ChannelRow("下班满时提醒", ReminderNotifications.OFF_DUTY)
-        ChannelRow("后台监听状态", ReminderNotifications.MONITOR, silent = true)
+        ChannelRow("上班到岗提醒", ReminderNotifications.ARRIVAL, notifications?.arrival)
+        ChannelRow("下班满时提醒", ReminderNotifications.OFF_DUTY, notifications?.departure)
+        ChannelRow("后台监听状态", ReminderNotifications.MONITOR)
     }
 }
 
 @Composable
-private fun ChannelRow(name: String, id: String, silent: Boolean = false) {
+private fun ChannelRow(name: String, id: String, channel: ReminderChannel? = null) {
+    if (channel != null && (!channel.enabled || channel.suggestAdjustment)) {
+        ChannelAdvice(channel)
+        return
+    }
     val context = LocalContext.current
+    val silent = id == ReminderNotifications.MONITOR
     val action = if (silent) "渠道设置" else "声音与渠道"
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClickLabel = "打开$name$action") {
-                context.openSettings(
-                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, id),
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                )
+                context.openChannelSettings(id)
             },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -309,7 +309,7 @@ private fun ChannelRow(name: String, id: String, silent: Boolean = false) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleSmall)
             Text(
-                if (silent) "静音低干扰前台通知" else "高优先级 · 可自定义铃声与振动",
+                if (silent) "静音低干扰前台通知" else "可单独设置横幅、铃声与振动",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -318,7 +318,7 @@ private fun ChannelRow(name: String, id: String, silent: Boolean = false) {
     }
 }
 
-private fun Context.openSettings(vararg candidates: Intent) {
+internal fun Context.openSettings(vararg candidates: Intent) {
     for (intent in candidates) {
         try {
             startActivity(intent)

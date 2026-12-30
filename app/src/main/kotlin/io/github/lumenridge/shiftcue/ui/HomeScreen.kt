@@ -33,6 +33,7 @@ import io.github.lumenridge.shiftcue.domain.calendar.DayException
 import io.github.lumenridge.shiftcue.domain.calendar.DayStatus
 import io.github.lumenridge.shiftcue.domain.calendar.WorkCalendar
 import io.github.lumenridge.shiftcue.domain.due
+import io.github.lumenridge.shiftcue.platform.NotificationHealth
 import io.github.lumenridge.shiftcue.runtime.Delivery
 import io.github.lumenridge.shiftcue.runtime.RunState
 import io.github.lumenridge.shiftcue.runtime.nextWindow
@@ -56,6 +57,7 @@ fun HomeScreen(
     state: RunState,
     calendar: WorkCalendar,
     health: List<Boolean>,
+    notifications: NotificationHealth?,
     dirty: Boolean,
     missingTarget: Boolean,
     lastWarning: String?,
@@ -112,7 +114,7 @@ fun HomeScreen(
             DepartureCard(displayState, config.rules, now, canCorrect) { editingDay = today.toString() }
         }
         item {
-            HealthCard(health, highlight, displayState.enabled && !ready, lastWarning, onPermission)
+            HealthCard(health, notifications, highlight, displayState.enabled && !ready, lastWarning, onPermission)
         }
         item {
             SectionCard("快捷诊断与测试") {
@@ -444,7 +446,7 @@ private fun Countdown(due: ZonedDateTime) {
 private val checks = listOf(
     "精确位置" to "监听窗内测距，或主动获取当前位置。",
     "后台始终允许位置" to "锁屏或在后台时，允许闹钟启动定位监听。",
-    "通知与提醒渠道" to "允许通知，并开启上下班高优先级提醒与声音。",
+    "通知与提醒渠道" to "允许应用发送通知，并开启上班和下班提醒渠道。",
     "精确闹钟" to "准时启动和停止监听，按时提醒下班。",
     "系统定位开关" to "开启设备定位后才能获取位置。",
     "电池优化（建议）" to "建议设为“无限制”，减少系统省电策略造成的闹钟延迟。",
@@ -453,6 +455,7 @@ private val checks = listOf(
 @Composable
 private fun HealthCard(
     health: List<Boolean>,
+    notifications: NotificationHealth?,
     highlight: Boolean,
     paused: Boolean,
     lastWarning: String?,
@@ -480,6 +483,10 @@ private fun HealthCard(
             checks.forEachIndexed { index, (name, purpose) ->
                 val granted = if (index == 5) null else health.getOrNull(index) == true
                 CheckRow(name, purpose, granted) { onPermission(index) }
+                if (index == 2 && notifications?.appEnabled == true) {
+                    ChannelAdvice(notifications.arrival)
+                    ChannelAdvice(notifications.departure)
+                }
             }
         }
     }

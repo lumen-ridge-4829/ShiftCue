@@ -30,6 +30,20 @@ internal enum class ReminderKind(val notificationId: Int, val offDuty: Boolean, 
     }
 }
 
+data class ReminderChannel(val id: String, val importance: Int, val hasSound: Boolean) {
+    val enabled get() = importance != NotificationManager.IMPORTANCE_NONE
+    val suggestAdjustment get() = enabled && (importance < NotificationManager.IMPORTANCE_HIGH || !hasSound)
+}
+
+data class NotificationHealth(
+    val appEnabled: Boolean,
+    val arrival: ReminderChannel,
+    val departure: ReminderChannel,
+) {
+    val ready get() = appEnabled && arrival.enabled && departure.enabled
+    fun channel(offDuty: Boolean) = if (offDuty) departure else arrival
+}
+
 object ReminderNotifications {
     const val MONITOR = "channel_monitor_status"
     const val ARRIVAL = "channel_on_duty_alert"
@@ -61,24 +75,24 @@ object ReminderNotifications {
         )
     }
 
-    fun ready(context: Context): Boolean {
+    fun ready(context: Context): Boolean = health(context).ready
+
+    fun health(context: Context): NotificationHealth {
         createChannels(context)
         val notifications = manager(context)
-        return permissionGranted(context) && notifications.areNotificationsEnabled() &&
-            audible(context, notifications.getNotificationChannel(ARRIVAL)) &&
-            audible(context, notifications.getNotificationChannel(OFF_DUTY))
+        fun channel(id: String): ReminderChannel {
+            val current = notifications.getNotificationChannel(id)
+            return ReminderChannel(id, current?.importance ?: NotificationManager.IMPORTANCE_NONE, current?.sound != null)
+        }
+        return NotificationHealth(
+            permissionGranted(context) && notifications.areNotificationsEnabled(),
+            channel(ARRIVAL), channel(OFF_DUTY),
+        )
     }
 
     private fun permissionGranted(context: Context) =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-    private fun audible(context: Context, channel: NotificationChannel?): Boolean {
-        if (channel == null || channel.importance < NotificationManager.IMPORTANCE_HIGH) return false
-        val sound = channel.sound ?: return false
-        val defaultType = RingtoneManager.getDefaultType(sound)
-        return defaultType == -1 || RingtoneManager.getActualDefaultRingtoneUri(context, defaultType) != null
-    }
 
     fun monitor(context: Context): Notification = monitor(context, null)
 
@@ -106,11 +120,11 @@ object ReminderNotifications {
     fun send(context: Context, config: ShiftCueConfig, day: LocalDate, offDuty: Boolean, test: Boolean = false) {
         val now = ZonedDateTime.now()
         require(day == now.toLocalDate()) { "提醒已跨日过期" }
-        createChannels(context)
+        val status = health(context)
+        val channel = status.channel(offDuty)
+        check(status.appEnabled) { "请先开启通知权限" }
+        check(channel.enabled) { "请先开启对应的提醒渠道" }
         val notifications = manager(context)
-        val channel = if (offDuty) OFF_DUTY else ARRIVAL
-        check(permissionGranted(context) && notifications.areNotificationsEnabled()) { "请先开启通知权限" }
-        check(audible(context, notifications.getNotificationChannel(channel))) { "请为该提醒渠道启用高重要度与声音" }
 
         val kind = ReminderKind.of(offDuty, test)
         val intent = clickIntent(context, kind).putExtra(DAY_EXTRA, day.toEpochDay())
@@ -140,7 +154,7 @@ object ReminderNotifications {
                 "今日已满${duration}${floor}，${open}"
             }
         }
-        val alert = Notification.Builder(context, channel)
+        val alert = Notification.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_shift)
             .setContentTitle(title)
             .setContentText(text)

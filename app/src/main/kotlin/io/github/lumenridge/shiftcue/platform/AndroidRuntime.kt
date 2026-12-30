@@ -44,12 +44,14 @@ class AndroidRuntime(private val app: Application) : RuntimePort {
         stopping = value
     }
 
-    fun health(): List<Boolean> {
+    fun health(): List<Boolean> = health(ReminderNotifications.health(app))
+
+    fun health(notifications: NotificationHealth): List<Boolean> {
         fun granted(name: String) = app.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
         return listOf(
             granted(Manifest.permission.ACCESS_FINE_LOCATION),
             granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-            ReminderNotifications.ready(app),
+            notifications.ready,
             alarms.canScheduleExactAlarms(),
             app.getSystemService(LocationManager::class.java)?.isLocationEnabled == true,
         )

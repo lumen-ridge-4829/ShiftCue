@@ -50,7 +50,9 @@ class MainActivity : ComponentActivity() {
     private fun DashboardContent() {
         val state by model.dashboard.collectAsStateWithLifecycle()
         val failed by model.loadFailed.collectAsStateWithLifecycle()
-        val health by model.health.collectAsStateWithLifecycle()
+        val permissions by model.health.collectAsStateWithLifecycle()
+        val health = permissions.checks
+        val alerts = permissions.notifications
         val calendarRefresh by model.calendarRefresh.collectAsStateWithLifecycle()
         val importError by model.importError.collectAsStateWithLifecycle()
         val dirty by model.dirty.collectAsStateWithLifecycle()
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
             when (page) {
                 0 -> HomeScreen(
                     config, data.state, WorkCalendar(config.rules.calendar, data.catalog[config.rules.calendar.region]?.pack),
-                    health, dirty, config.targetAppPackage != null &&
+                    health, alerts, dirty, config.targetAppPackage != null &&
                         apps?.none { it.packageName == config.targetAppPackage } == true,
                     data.logs.firstOrNull { "异常" in it }, model::toggle, model::correct, ::permission,
                     onOpen = { TargetApps.open(this, config.targetAppPackage) },
@@ -120,9 +122,14 @@ class MainActivity : ComponentActivity() {
                 2 -> ScheduleScreen(config, data.catalog, calendarRefresh, model::refreshCalendar, ::pickCalendar, model::save)
                 3 -> LinkScreen(config, apps.orEmpty(), model::save)
                 4 -> DiagnosticsScreen(
-                    model.updates, config, focusNotifications, data.logs, { permission(0) }, { tab = 1 },
+                    model.updates, alerts, config, focusNotifications, data.logs, { permission(0) }, { tab = 1 },
                     onTest = { offDuty ->
-                        if (health[2]) model.sendTest(offDuty) else permission(2)
+                        val target = alerts?.channel(offDuty)
+                        when {
+                            alerts?.appEnabled != true -> permission(2)
+                            target != null && !target.enabled -> openChannelSettings(target.id)
+                            else -> model.sendTest(offDuty)
+                        }
                     },
                     onClear = model::clearLogs,
                     onExport = { export.launch("ShiftCue.json") },
