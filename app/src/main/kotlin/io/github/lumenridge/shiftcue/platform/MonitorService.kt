@@ -53,7 +53,11 @@ class MonitorService : Service() {
                     throw e
                 } catch (e: Exception) {
                     val message = (e as? LocationUnavailable)?.reason ?: "定位监听异常，已停止"
-                    runCatching { shiftRuntime.log(message) }
+                    runCatching {
+                        shiftRuntime.log(message)
+                        val available = getSystemService(LocationManager::class.java)?.isLocationEnabled == true
+                        if (!available) shiftRuntime.recover()
+                    }
                 } finally {
                     if (isActive && stopSelfResult(latestStart)) stopForeground(STOP_FOREGROUND_REMOVE)
                 }

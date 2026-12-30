@@ -79,7 +79,8 @@ class ShiftRuntimeTest {
         allowed = false
         assertNull(engine.monitoringPlace())
         engine.recover()
-        assertTrue(alarms.isEmpty())
+        assertEquals(now.plusMinutes(10), alarms[Alarm.START])
+        assertEquals(now.plusMinutes(90), alarms[Alarm.END])
         allowed = true
         runtime().recover()
         assertEquals(now, alarms[Alarm.START])
@@ -199,5 +200,21 @@ class ShiftRuntimeTest {
             )))
         }
         assertEquals(now, alarms[Alarm.START])
+    }
+
+    @Test fun temporaryLocationLossStillHasAFutureWakeWithoutOpeningTheApp() = runBlocking {
+        engine.enable()
+        allowed = false
+        runtime().recover()
+        now = requireNotNull(alarms[Alarm.START])
+        allowed = true
+        assertEquals(place, runtime().monitoringPlace())
+        allowed = false
+        now = now.withHour(10).withMinute(25)
+        runtime().recover()
+        assertEquals(now.plusDays(1).withHour(9).withMinute(0), alarms[Alarm.START])
+        now = requireNotNull(alarms[Alarm.START])
+        allowed = true
+        assertEquals(place, runtime().monitoringPlace())
     }
 }

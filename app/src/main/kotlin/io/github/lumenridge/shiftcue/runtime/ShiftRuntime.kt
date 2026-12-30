@@ -71,8 +71,16 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         val state = port.read()
         val now = clock()
         val config = port.config()
-        val ready = state.enabled && config.place.configured && port.ready()
-        val next = if (ready) nextWindow(now, config.rules, port.calendar(), state) else null
+        val active = state.enabled && config.place.configured
+        val ready = active && port.ready()
+        val next = if (active) {
+            val calendar = port.calendar()
+            val start = nextWindow(now, config.rules, calendar, state)
+            // A temporary provider outage must not silently erase all future workdays.
+            // Do not re-arm an immediate START while the provider is still unavailable.
+            if (!ready && start == now) nextWindow(now.plusMinutes(10), config.rules, calendar, state)
+            else start
+        } else null
         if (next != now) port.stop()
         // A recovery broadcast only schedules alarms. The exact START alarm owns FGS startup.
         port.alarm(Alarm.END, next?.toLocalDate()?.atTime(config.rules.windowEnd)?.atZone(now.zone))
