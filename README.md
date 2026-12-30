@@ -52,6 +52,22 @@
 1. 请在系统的 **电池优化 / 应用启动管理** 中允许本应用 **无限制、自启动与后台活动**；
 2. 若曾在系统设置中关闭后重新打开「闹钟和提醒」权限，请**返回本应用首页一次**，应用将立即自动对账并恢复全部上下班闹钟。
 
+## 构建与发布
+
+使用 JDK 17 和 Android SDK 36，设置 `ANDROID_HOME` 后运行：
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+```
+
+Windows 使用 `./gradlew.bat`。默认版本为 `1.0.0`（1）。可用 `'-PshiftcueVersionName=1.0.1' '-PshiftcueVersionCode=2'` 覆盖版本。正式迭代时同步递增版本码。未提供签名配置时，R8 压缩后的 APK 位于 `app/build/outputs/apk/release/app-release-unsigned.apk`，仅供构建验证。启用本地签名需要通过环境变量同时提供 `SHIFTCUE_KEYSTORE_PATH`（仓外 JKS 绝对路径）、`SHIFTCUE_KEYSTORE_PASSWORD`、`SHIFTCUE_KEY_ALIAS` 和 `SHIFTCUE_KEY_PASSWORD`。勿把密钥或口令写入项目文件、命令行参数或日志。
+
+发布由 GitHub Actions 的 **Release APK** 工作流执行。推送形如 `v1.0.1` 的标签会构建该提交。手动运行时构建所选分支或标签，可指定目标发布标签，留空使用所选标签或工程默认版本。已有同名附件会被替换，已有 Git 标签不会移动。每次发布前需确认所选提交和版本号。
+
+工作流复用隐私门禁，执行单测和 Lint，再从仓库签名 Secrets 在临时目录还原签名库。通过签名、证书、包名、版本和调试标志检查后，发布 `ShiftCue-<tag>.apk` 与相应的 `.sha256`。请仅使用受信任的发布提交，限制标签创建与仓库写入权限。
+
+**早期 Debug 包迁移**：正式包与调试包签名不同。请先通过诊断页导出配置并妥善保存，再卸载旧包、安装正式包、导入配置并重新授权。运行状态和日志不包含在配置备份内。
+
 ## 开源协议
 
 基于 [MIT License](LICENSE) 开源。

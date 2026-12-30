@@ -1,9 +1,13 @@
 name: Privacy & Compliance Guard
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   privacy-check:
@@ -11,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check forbidden permissions in AndroidManifest
         run: |

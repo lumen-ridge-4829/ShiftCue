@@ -3,18 +3,30 @@ package io.github.lumenridge.shiftcue
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 
 class ManifestTest {
-    @Test fun mergedManifestLimitsNetworkAndSystemCapabilities() {
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(File(requireNotNull(System.getProperty("mergedManifest"))))
+    @Test fun debugManifestLimitsNetworkAndSystemCapabilities() = verify("debug")
+
+    @Test fun releaseManifestIsNonDebuggableAndLimitsCapabilities() = verify("release")
+
+    private fun verify(variant: String) {
+        val file = requireNotNull(System.getProperty("${variant}Manifest")) {
+            "Missing merged manifest for $variant"
+        }
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(file))
         fun elements(tag: String) = doc.getElementsByTagName(tag).run {
             (0 until length).map { item(it) as Element }
         }
-        assertEquals("false", elements("application").single().getAttribute("android:allowBackup"))
-        assertEquals("false", elements("application").single().getAttribute("android:usesCleartextTraffic"))
+        val app = elements("application").single()
+        if (variant == "release") {
+            assertTrue("Release must not be debuggable",
+                !app.hasAttribute("android:debuggable") || app.getAttribute("android:debuggable") == "false")
+        }
+        assertEquals("false", app.getAttribute("android:allowBackup"))
+        assertEquals("false", app.getAttribute("android:usesCleartextTraffic"))
         val allowed = setOf(
             "INTERNET", "REQUEST_INSTALL_PACKAGES",
             "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION",

@@ -5,6 +5,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseName = providers.gradleProperty("shiftcueVersionName").getOrElse("1.0.0")
+val releaseCode = providers.gradleProperty("shiftcueVersionCode").getOrElse("1").toInt()
+require(releaseCode in 1..2_100_000_000) { "Invalid shiftcueVersionCode" }
+require(releaseName.isNotBlank()) { "Empty shiftcueVersionName" }
+
+tasks.register("printReleaseVersion") {
+    val version = releaseName
+    doLast { println(version) }
+}
+
+// Never fall back to a debug key. A partial signing environment is a configuration error.
+val signingInputs = listOf("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+    .associateWith { providers.environmentVariable("SHIFTCUE_$it").orNull }
+val signRelease = signingInputs.values.any { !it.isNullOrBlank() }
+if (signRelease) {
+    require(signingInputs.values.all { !it.isNullOrBlank() }) { "Incomplete ShiftCue signing environment" }
+}
+
 android {
     namespace = "io.github.lumenridge.shiftcue"
     compileSdk = 36
@@ -12,8 +30,31 @@ android {
         applicationId = namespace
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0-dev"
+        versionCode = releaseCode
+        versionName = releaseName
+    }
+    if (signRelease) {
+        signingConfigs.create("official") {
+            val externalStore = File(requireNotNull(signingInputs["KEYSTORE_PATH"]))
+            require(externalStore.isAbsolute && externalStore.isFile &&
+                !externalStore.canonicalFile.startsWith(rootDir.canonicalFile)) {
+                "A signing store outside the checkout is required"
+            }
+            storeFile = externalStore
+            storeType = "JKS"
+            storePassword = signingInputs["KEYSTORE_PASSWORD"]
+            keyAlias = signingInputs["KEY_ALIAS"]
+            keyPassword = signingInputs["KEY_PASSWORD"]
+        }
+    }
+    buildTypes {
+        release {
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (signRelease) signingConfig = signingConfigs.getByName("official")
+        }
     }
     val calendars = rootProject.file("calendars")
     sourceSets["main"].assets.srcDir(calendars)
@@ -29,13 +70,15 @@ android {
     }
 }
 
-androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+// The normal host test gate examines both merged manifests, including transitive permissions.
+androidComponents.onVariants { variant ->
+    val inputName = "${variant.name}Manifest"
     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
     tasks.withType<Test>().configureEach {
-        if (name == "testDebugUnitTest") {
+        if (name == "testDebugUnitTest" || name == "testReleaseUnitTest") {
             systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-            inputs.file(manifest)
-            doFirst { systemProperty("mergedManifest", manifest.get().asFile.absolutePath) }
+            inputs.file(manifest).withPropertyName(inputName)
+            doFirst { systemProperty(inputName, manifest.get().asFile.absolutePath) }
         }
     }
 }

@@ -1,8 +1,11 @@
 # ShiftCue
 
-- 单模块 `:app`，包名 `io.github.lumenridge.shiftcue`，minSdk 31、compileSdk/targetSdk 36。使用 JDK 17、Android SDK 36、Gradle Wrapper 和 AGP 内置 Kotlin。Windows 用 `./gradlew.bat testDebugUnitTest lintDebug assembleDebug`，Linux 用 `./gradlew testDebugUnitTest lintDebug assembleDebug`。SDK 通过 ANDROID_HOME 或不入库的 local.properties 指定。
+- 单模块 `:app`，包名 `io.github.lumenridge.shiftcue`，minSdk 31、compileSdk/targetSdk 36。使用 JDK 17、Android SDK 36、Gradle Wrapper 和 AGP 内置 Kotlin。Windows 用 `./gradlew.bat testDebugUnitTest lintDebug assembleDebug assembleRelease`，Linux 用 `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease`。SDK 通过 ANDROID_HOME 或不入库的 local.properties 指定。
 - 需求与边界见 [PRD](docs/prd/v1.0.md)。位置、配置、诊断和日常判定留在本机。网络入口仅限用户手动检查/下载版本与刷新公开日历，禁明文、全量包查询、无障碍、悬浮窗和系统备份。测试数据用虚构值，勿提交签名材料、个人信息、真实位置与目标应用标识。
-- Debug 单测以 AGP 的 `SingleArtifact.MERGED_MANIFEST` 为输入，检查依赖合并后的权限和 queries。仅允许 PRD 第 6 节权限与 AndroidX 自有的非导出接收器签名权限。
+- ManifestTest 同时读取 AGP 的 Debug、Release 两份 `SingleArtifact.MERGED_MANIFEST`，检查依赖合并后的权限、queries 和 Release 禁调试。仅允许 PRD 第 6 节权限与 AndroidX 自有的非导出接收器签名权限。
+- 版本默认 1.0.0 (1)。PowerShell 须给完整 Gradle 参数加引号，例如 `'-PshiftcueVersionName=1.2.3-rc.1'`，否则版本号的小数点可能被拆成任务名。无签名环境时 assembleRelease 生成 unsigned APK，部分环境缺失会失败。禁止将签名输入传给 PR 工作流。
+- app/proguard-rules.pro 保留清单入口、ShiftViewModel(Application, SavedStateHandle) 构造函数、JSON 模型和持久化枚举名。R8 映射位于 app/build/outputs/mapping/release/，排查崩溃请匹配同次构建的 mapping.txt。
+- release.yml 的手动入口构建所选 ref，输入的 tag 决定版本及发布目标。首个 v1.0.0 标签早于签名流水线，若替换该版附件，请在合入后选择 main 手动触发，勿移动旧标签。详见 README。
 - CI 直接调用 runner 的 sdkmanager。不要依赖 setup-android@v3 默认安装的旧 tools 包，首次 CI 报 Failed to find package 'tools'。
 - domain 以单调时钟纳秒过滤定位点，窗口为本地时间左闭右开，工时按实际经过的分钟计算。配置与导入年历在 data 包用同一份 Preferences DataStore 的独立键保存。JSON 配置不含去重、总开关或计时状态。
 - Gradle 将仓库 calendars/ 作为 APK assets 和单测资源目录。cn-mainland.json 与 jp.json 同时是公开刷新源（schemaVersion 1）。在线缓存按地区分键、按年覆盖，声明的年度不可缺数据。SAF 存入自定义地区，兼容标准 JSON、旧 formatVersion 1 JSON 或 UTF-8 TXT（逐行 formatVersion=1、version=版本、year=年份、holiday=日期 或 workday=日期）。日期用 YYYY-MM-DD，新包只覆盖所含年度。未知年份不猜测法定工作日，单日例外优先。
