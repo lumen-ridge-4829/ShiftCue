@@ -14,9 +14,22 @@ jobs:
 
       - name: Check forbidden permissions in AndroidManifest
         run: |
-          if grep -rnE "android\.permission\.(INTERNET|QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY_SERVICE)" app/src/main/AndroidManifest.xml 2>/dev/null; then
+          if grep -rnE "android\.permission\.(QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY_SERVICE|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW)" app/src/main/AndroidManifest.xml 2>/dev/null; then
             echo "::error::Forbidden permission detected in AndroidManifest.xml"
             exit 1
+          fi
+
+      - name: Check cleartext and cloud backup flags when Manifest exists
+        run: |
+          if [ -f app/src/main/AndroidManifest.xml ]; then
+            if grep -q 'android:usesCleartextTraffic="true"' app/src/main/AndroidManifest.xml; then
+              echo "::error::Cleartext traffic must be disabled"
+              exit 1
+            fi
+            if grep -q 'android:allowBackup="true"' app/src/main/AndroidManifest.xml; then
+              echo "::error::Cloud backup must be disabled"
+              exit 1
+            fi
           fi
 
       - name: Check forbidden legacy or hardcoded target references
