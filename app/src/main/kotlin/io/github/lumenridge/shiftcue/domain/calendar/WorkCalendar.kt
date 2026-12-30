@@ -1,11 +1,26 @@
 package io.github.lumenridge.shiftcue.domain.calendar
 
+import java.net.URI
 import java.time.DayOfWeek
 import java.time.LocalDate
 
+enum class HolidayRegion(val asset: String?) {
+    CN_MAINLAND("cn-mainland.json"),
+    JAPAN("jp.json"),
+    CUSTOM_IMPORTED(null),
+}
+
+fun validCalendarUrl(value: String): Boolean {
+    val uri = runCatching { URI(value) }.getOrNull() ?: return false
+    val privateParameters = setOf("token", "access_token", "key", "api_key", "apikey", "password", "signature", "sig")
+    if (uri.query?.split('&')?.any { it.substringBefore('=').lowercase() in privateParameters } == true) return false
+    return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+        uri.rawUserInfo == null && uri.rawFragment == null && (uri.port == -1 || uri.port in 1..65535)
+}
+
 enum class CalendarMode {
     CUSTOM_WEEKDAYS,
-    CHINA_STATUTORY,
+    CHINA_STATUTORY, // Persisted mode identifier. HolidayRegion selects the actual calendar.
 }
 
 enum class DayException {
@@ -23,7 +38,11 @@ data class CalendarRules(
     val mode: CalendarMode = CalendarMode.CUSTOM_WEEKDAYS,
     val weekdays: Set<DayOfWeek> = DEFAULT_WEEKDAYS,
     val exceptions: Map<LocalDate, DayException> = emptyMap(),
-)
+    val region: HolidayRegion = HolidayRegion.CN_MAINLAND,
+    val sourceUrl: String? = null,
+) {
+    init { require(sourceUrl == null || validCalendarUrl(sourceUrl)) }
+}
 
 sealed interface NextWorkday {
     data class Found(val date: LocalDate) : NextWorkday

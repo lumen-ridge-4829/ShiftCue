@@ -1,7 +1,6 @@
 package io.github.lumenridge.shiftcue.data
 
 import android.content.Context
-import android.net.Uri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -9,7 +8,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarPack
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarPackParser
+import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
+import io.github.lumenridge.shiftcue.domain.calendar.RegionalCalendar
 import java.io.InputStream
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -29,27 +31,83 @@ fun InputStream.readDocument(): String = use {
     output.toByteArray().decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
 }
 
-data class LocalCalendar(val pack: CalendarPack, val imported: Boolean)
+data class LocalCalendar(val pack: CalendarPack, val source: String, val updatedAt: String)
 
-class CalendarStore(private val context: Context, private val store: DataStore<Preferences>) {
-    private val key = stringPreferencesKey("calendar_v1")
-    private val bundled by lazy {
-        CalendarPackParser.parseJson(context.assets.open("calendar/china-mainland.json").readDocument())
+class CalendarStore(private val store: DataStore<Preferences>, private val asset: (String) -> String) {
+    private val legacy = stringPreferencesKey("calendar_v1")
+    private fun key(region: HolidayRegion) = stringPreferencesKey("calendar_v2_${region.name}")
+    private val custom = HolidayRegion.CUSTOM_IMPORTED
+    private val importedAt = stringPreferencesKey("custom_import_date")
+    private val baseline by lazy {
+        HolidayRegion.entries.mapNotNull { region ->
+            region.asset?.let { region to RegionalCalendar.parse(asset(it), region) }
+        }.toMap()
     }
-    val calendar = store.data.map { it[key] }.distinctUntilChanged().map { text ->
+
+    private fun previous(prefs: Preferences, region: HolidayRegion): String? =
+        prefs[key(region)] ?: prefs[legacy]?.takeIf { region != HolidayRegion.JAPAN }
+
+    private data class Cached(val text: String?, val importDate: String?)
+
+    val catalog = store.data.map { prefs ->
+        HolidayRegion.entries.associateWith { region ->
+            val text = previous(prefs, region)
+            val importDate = when {
+                text == null -> null
+                prefs[key(region)] == null -> "旧版导入"
+                region == custom -> prefs[importedAt]
+                else -> null
+            }
+            Cached(text, importDate)
+        }
+    }.distinctUntilChanged().map { snapshots ->
         withContext(Dispatchers.IO) {
-            if (text == null) LocalCalendar(bundled, false)
-            else LocalCalendar(bundled.mergedWith(CalendarPackParser.parseJson(text)), true)
+            buildMap {
+                for ((region, cached) in snapshots) {
+                    val bundled = baseline[region]
+                    val local = cached.text?.let(CalendarPackParser::parseJson)
+                    val pack = when {
+                        local == null -> bundled ?: continue
+                        bundled == null -> local
+                        else -> bundled.mergedWith(local)
+                    }
+                    val source = when {
+                        local == null -> "内置基线"
+                        cached.importDate != null -> "SAF 导入"
+                        else -> "在线缓存"
+                    }
+                    val date = cached.importDate ?: pack.version
+                    put(region, LocalCalendar(pack, source, date))
+                }
+            }
         }
     }
 
-    suspend fun importCalendar(uri: Uri) = withContext(Dispatchers.IO) {
-        val text = requireNotNull(context.contentResolver.openInputStream(uri)).readDocument()
-        val pack = if (text.trimStart().startsWith("{")) CalendarPackParser.parseJson(text)
-            else CalendarPackParser.parseText(text)
+    // Keep slow requests outside the scheduling mutex. Only a fully validated pack may be published.
+    suspend fun fetch(
+        region: HolidayRegion,
+        url: String?,
+        read: suspend (HolidayRegion, String?) -> String = PublicHttps::calendar,
+    ): CalendarPack = withContext(Dispatchers.IO) { RegionalCalendar.parse(read(region, url), region) }
+
+    suspend fun applyOnline(region: HolidayRegion, pack: CalendarPack) = publish(region, pack, false)
+
+    suspend fun importText(text: String) {
+        val pack = if (text.trimStart().startsWith("{")) {
+            if ("\"formatVersion\"" in text) CalendarPackParser.parseJson(text)
+            else RegionalCalendar.parse(text, custom)
+        } else CalendarPackParser.parseText(text)
+        publish(custom, pack, true)
+    }
+
+    private suspend fun publish(region: HolidayRegion, pack: CalendarPack, imported: Boolean) {
         store.edit { prefs ->
-            val old = prefs[key]?.let(CalendarPackParser::parseJson)
-            prefs[key] = CalendarPackParser.toJson(old?.mergedWith(pack) ?: pack)
+            val old = previous(prefs, region)?.let(CalendarPackParser::parseJson)
+            prefs[key(region)] = CalendarPackParser.toJson(old?.mergedWith(pack) ?: pack)
+            if (region == custom) {
+                if (imported) prefs[importedAt] = LocalDate.now().toString()
+                else prefs.remove(importedAt)
+            }
         }
     }
 }

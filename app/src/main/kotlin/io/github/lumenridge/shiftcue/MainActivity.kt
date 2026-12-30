@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         val state by model.dashboard.collectAsStateWithLifecycle()
         val failed by model.loadFailed.collectAsStateWithLifecycle()
         val health by model.health.collectAsStateWithLifecycle()
+        val calendarRefresh by model.calendarRefresh.collectAsStateWithLifecycle()
         val importError by model.importError.collectAsStateWithLifecycle()
         val dirty by model.dirty.collectAsStateWithLifecycle()
         val apps by model.apps.collectAsStateWithLifecycle()
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
         MainScaffold(tab, { tab = it; focusNotifications = false }, snackbar) { page ->
             when (page) {
                 0 -> HomeScreen(
-                    config, data.state, WorkCalendar(config.rules.calendar, data.calendar.pack),
+                    config, data.state, WorkCalendar(config.rules.calendar, data.catalog[config.rules.calendar.region]?.pack),
                     health, dirty, config.targetAppPackage != null &&
                         apps?.none { it.packageName == config.targetAppPackage } == true,
                     data.logs.firstOrNull { "异常" in it }, model::toggle, model::correct, ::permission,
@@ -116,10 +117,10 @@ class MainActivity : ComponentActivity() {
                     onDiagnostics = { focusNotifications = it; tab = 4 },
                 )
                 1 -> key(config.place) { PlaceScreen(config, { permission(0) }, model::save, ::message) }
-                2 -> ScheduleScreen(config, data.calendar.pack, data.calendar.imported, ::pickCalendar, model::save)
+                2 -> ScheduleScreen(config, data.catalog, calendarRefresh, model::refreshCalendar, ::pickCalendar, model::save)
                 3 -> LinkScreen(config, apps.orEmpty(), model::save)
                 4 -> DiagnosticsScreen(
-                    config, focusNotifications, data.logs, { permission(0) }, { tab = 1 },
+                    model.updates, config, focusNotifications, data.logs, { permission(0) }, { tab = 1 },
                     onTest = { offDuty ->
                         if (health[2]) model.sendTest(offDuty) else permission(2)
                     },

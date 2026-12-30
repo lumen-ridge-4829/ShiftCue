@@ -15,9 +15,14 @@ android {
         versionCode = 1
         versionName = "1.0.0-dev"
     }
-    sourceSets["test"].resources.srcDir("src/main/assets")
+    val calendars = rootProject.file("calendars")
+    sourceSets["main"].assets.srcDir(calendars)
+    sourceSets["test"].resources.srcDir(calendars)
     testOptions.unitTests.isIncludeAndroidResources = true
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
