@@ -2,6 +2,8 @@ package io.github.lumenridge.shiftcue.ui
 
 import android.app.Application
 import android.net.Uri
+import io.github.lumenridge.shiftcue.data.Backup
+import java.time.LocalDate
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lumenridge.shiftcue.data.LocalCalendar
@@ -29,6 +31,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     val health = MutableStateFlow(List(5) { false })
     val dirty = MutableStateFlow(false)
     val apps = MutableStateFlow<List<LaunchableApp>?>(null)
+    val importError = MutableStateFlow<String?>(null)
     val loadFailed = MutableStateFlow(false)
     private val reload = MutableStateFlow(0)
 
@@ -76,6 +79,35 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun correct(time: LocalTime) = perform("今日起点已更新") { engine.correct(time) }
+
+    fun clearLogs() = perform("已清空诊断日志") { port.runs.clearLogs() }
+
+    fun sendTest(offDuty: Boolean) = perform("已提交通知测试，不计入正式提醒") {
+        ReminderNotifications.send(app, port.config(), LocalDate.now(), offDuty, test = true)
+    }
+
+    fun exportConfig(uri: Uri) = perform("配置已导出，请妥善保管文件") {
+        importError.value = null
+        val config = port.config()
+        Backup.write(config, requireNotNull(app.contentResolver.openOutputStream(uri, "wt")))
+    }
+
+    fun importConfig(uri: Uri) = perform {
+        importError.value = null
+        // Complete the potentially slow SAF read and all validation before taking the scheduler lock.
+        val value = try {
+            Backup.read(requireNotNull(app.contentResolver.openInputStream(uri)))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            val message = "导入失败，无法读取文件、格式无效或字段越界。当前配置已保持原样。"
+            importError.value = message
+            notices.send(message)
+            return@perform
+        }
+        engine.update { port.settings.save(value) }
+        notices.send("配置已导入，已重新检查提醒排程")
+    }
 
     fun importCalendar(uri: Uri) = perform("离线日历已更新") {
         engine.update { port.calendars.importCalendar(uri) }
