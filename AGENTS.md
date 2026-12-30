@@ -9,3 +9,5 @@
 - runtime.ShiftRuntime 是进程内唯一调度入口。配置、手动修正、正式点击和系统事件串行执行，通知前必须先写入 RunStore，结果不确定时不重试。停用用独立 SharedPreferences 同步提交取消意图，系统清理与 DataStore 同时成功才清除。清空日志只能操作日志键。
 - 开机等广播仅重排精确闹钟，只有窗口启动闹钟可拉起前台定位。Android 的[后台启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)要求检查后台定位和系统授权。测试通知、手动打开和正式点击不得共用计时入口。
 - Windows Host 上默认 FileStorage 用 File.renameTo 覆盖已有文件会失败。多次落盘重开测试用 DataStore 的 OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) 保持原子替换，Android 生产代码仍用标准 preferencesDataStore。
+- UI 由 MainActivity 处理权限/系统选择器，ShiftViewModel 在 IO 调度器收集 Dashboard，配置保存走 ShiftRuntime.update 以重排闹钟。导航 600dp 起切换侧栏，间距与语义色在 ui/theme。仅依赖 material-icons-core，额外四个图标在 ui/Glyphs.kt，完整扩展包曾使 Debug APK 增加约 37 MB。
+- 定位暂不可用时在监听窗内 10 分钟后再次检查，若超出窗口则保留下个工作日的启动闹钟。精确闹钟授权恢复由系统广播触发重排。

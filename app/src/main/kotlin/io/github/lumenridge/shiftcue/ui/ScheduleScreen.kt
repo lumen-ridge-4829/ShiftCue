@@ -1,0 +1,334 @@
+package io.github.lumenridge.shiftcue.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
+import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
+import io.github.lumenridge.shiftcue.domain.calendar.CalendarPack
+import io.github.lumenridge.shiftcue.domain.calendar.CalendarRules
+import io.github.lumenridge.shiftcue.domain.calendar.DayException
+import io.github.lumenridge.shiftcue.ui.theme.LocalExtendedColors
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+
+@Composable
+fun ScheduleScreen(
+    config: ShiftCueConfig,
+    pack: CalendarPack,
+    imported: Boolean,
+    onImport: () -> Unit,
+    onSave: (ShiftCueConfig) -> Unit,
+) {
+    val rules = config.rules
+    val calendar = rules.calendar
+    var start by rememberFormField(rules.windowStart)
+    var end by rememberFormField(rules.windowEnd)
+    var mode by rememberFormField(calendar.mode)
+    var weekdays by rememberFormField(calendar.weekdays)
+    var exceptions by rememberFormField(calendar.exceptions)
+    var notes by rememberFormField(rules.exceptionNotes)
+    var editingStart by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var addingException by rememberSaveable { mutableStateOf(false) }
+    val now = ZonedDateTime.now()
+    val today = now.toLocalDate()
+    val minutes = (end.toSecondOfDay() - start.toSecondOfDay()) / 60
+    val error = when {
+        minutes <= 0 -> "开始时间必须早于截止时间。"
+        minutes < 5 -> "监听窗口至少需要 5 分钟。"
+        else -> null
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SectionCard("上班监听窗口") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WindowTime("开始时间（含）", start, error != null, Modifier.weight(1f)) {
+                        editingStart = true
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                    WindowTime("截止时间（不含）", end, error != null, Modifier.weight(1f)) {
+                        editingStart = false
+                    }
+                }
+                if (error == null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(
+                            "共 ${minutes / 60} 小时 ${minutes % 60} 分钟",
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    Banner(error, Tone.ERROR)
+                }
+                Text("从开始时刻起监听，到达截止时刻立即停止定位。")
+                val offset = if (now.offset == ZoneOffset.UTC) "+00:00" else now.offset.id
+                Banner("当前时区 ${now.zone.id} (UTC$offset) · 跟随系统，时区变更时自动重排闹钟。")
+            }
+        }
+        item {
+            SectionCard("工作日历模式") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    CalendarMode.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = mode == option,
+                            onClick = { mode = option },
+                            shape = SegmentedButtonDefaults.itemShape(index, CalendarMode.entries.size),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(if (option == CalendarMode.CUSTOM_WEEKDAYS) "自定义星期" else "离线法定日历")
+                        }
+                    }
+                }
+                if (mode == CalendarMode.CUSTOM_WEEKDAYS) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DayOfWeek.values().forEach { day ->
+                            val checked = day in weekdays
+                            FilterChip(
+                                selected = checked,
+                                onClick = { weekdays = if (checked) weekdays - day else weekdays + day },
+                                label = { Text("周${"一二三四五六日"[day.ordinal]}") },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                            )
+                        }
+                    }
+                    if (weekdays.isEmpty()) {
+                        Banner("未选择任何工作日，只有单日补班例外会触发自动监听。", Tone.WARNING)
+                    }
+                } else {
+                    Text("中国大陆法定调休离线包 · ${pack.version}")
+                    Text(if (imported) "数据来源 · 内置与本地导入" else "数据来源 · 内置")
+                    Text("覆盖范围\n" + pack.years.keys.sorted().joinToString("\n") {
+                        "$it-01-01 至 $it-12-31"
+                    })
+                    if (today.year !in pack.years) {
+                        Banner("离线日历未覆盖 ${today.year} 年，请导入该年度日历或切回自定义星期。", Tone.WARNING)
+                    }
+                    FilledTonalButton(onClick = onImport) { Text("导入离线日历（JSON/TXT）") }
+                }
+            }
+        }
+        item {
+            SectionCard("单日例外管理") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("优先级最高", Modifier.weight(1f))
+                    TextButton(onClick = { addingException = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Text("添加例外")
+                    }
+                }
+                val dates = exceptions.keys.filter { it >= today }.sorted()
+                val colors = LocalExtendedColors.current
+                if (dates.isEmpty()) Text("暂无今天及以后的请假或补班例外。")
+                dates.forEach { date ->
+                    val skip = exceptions[date] == DayException.SKIP
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(date.toString(), fontFamily = FontFamily.Monospace)
+                            notes[date]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (skip) colors.warningContainer else colors.successContainer,
+                            contentColor = if (skip) colors.onWarningContainer else colors.onSuccessContainer,
+                        ) {
+                            Text(
+                                if (skip) "跳过" else "补班",
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        IconButton(onClick = {
+                            exceptions = exceptions - date
+                            notes = notes - date
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "删除 ${date} 的例外")
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Button(
+                enabled = error == null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                onClick = {
+                    onSave(config.copy(rules = rules.copy(
+                        windowStart = start,
+                        windowEnd = end,
+                        calendar = CalendarRules(mode, weekdays, exceptions),
+                        exceptionNotes = notes.filterKeys { it in exceptions },
+                    )))
+                },
+            ) { Text("保存日程配置") }
+        }
+    }
+    editingStart?.let { isStart ->
+        TimeDialog(
+            title = if (isStart) "开始时间（含）" else "截止时间（不含）",
+            initial = if (isStart) start else end,
+            onDismiss = { editingStart = null },
+            onConfirm = {
+                if (isStart) start = it else end = it
+                editingStart = null
+            },
+        )
+    }
+    if (addingException) {
+        ExceptionDialog(today, exceptions, notes, onDismiss = { addingException = false }) { date, type, note ->
+            exceptions = exceptions + (date to type)
+            notes = if (note.isEmpty()) notes - date else notes + (date to note)
+            addingException = false
+        }
+    }
+}
+
+// A tab may be restored after a backup import. Scope its saved draft to the
+// original field value, including across process death where enum hashes change.
+@Composable
+internal fun <T> rememberFormField(saved: T): MutableState<T> =
+    key(saved.toString()) { rememberSaveable(saved) { mutableStateOf(saved) } }
+
+@Composable
+private fun WindowTime(
+    label: String,
+    value: LocalTime,
+    invalid: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, if (invalid) colors.error else colors.outline),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(
+                value.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = FontFamily.Monospace,
+                color = if (invalid) colors.error else colors.primary,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExceptionDialog(
+    today: LocalDate,
+    exceptions: Map<LocalDate, DayException>,
+    notes: Map<LocalDate, String>,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate, DayException, String) -> Unit,
+) {
+    var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val date = selected
+    if (date == null) {
+        // Material date picker values encode a calendar date at UTC midnight.
+        val first = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val futureDates = remember(first) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= first
+                override fun isSelectableYear(year: Int) = year >= today.year
+            }
+        }
+        val picker = rememberDatePickerState(initialSelectedDateMillis = first, selectableDates = futureDates)
+        val millis = picker.selectedDateMillis
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+            confirmButton = {
+                TextButton(
+                    enabled = millis != null && millis >= first,
+                    onClick = {
+                        millis?.let { selected = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    },
+                ) { Text("下一步") }
+            },
+        ) {
+            DatePicker(state = picker, modifier = Modifier.verticalScroll(rememberScrollState()))
+        }
+        return
+    }
+
+    var type by rememberSaveable(date) { mutableStateOf(exceptions[date] ?: DayException.SKIP) }
+    var note by rememberSaveable(date) { mutableStateOf(notes[date].orEmpty()) }
+    val existing = date in exceptions
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing) "修改单日例外" else "添加单日例外") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TextButton(onClick = { selected = null }) { Text("$date · 重选日期") }
+                Column(Modifier.selectableGroup()) {
+                    DayException.entries.forEach { option ->
+                        val checked = type == option
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(checked, role = Role.RadioButton, onClick = { type = option }),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RadioButton(selected = checked, onClick = null)
+                            Text(if (option == DayException.SKIP) "临时跳过（请假）" else "临时补班（强制启用）")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("备注（选填）") },
+                    singleLine = true,
+                    isError = note.length > 20,
+                    supportingText = { Text(if (note.length > 20) "备注最多 20 字" else "${note.length}/20") },
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = {
+            TextButton(enabled = date >= today && note.length <= 20, onClick = { onConfirm(date, type, note.trim()) }) {
+                Text(if (existing) "更新" else "添加")
+            }
+        },
+    )
+}

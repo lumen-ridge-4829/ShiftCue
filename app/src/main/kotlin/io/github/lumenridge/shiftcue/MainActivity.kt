@@ -1,16 +1,123 @@
 package io.github.lumenridge.shiftcue
 
+import android.Manifest.permission.*
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.lumenridge.shiftcue.domain.calendar.WorkCalendar
+import io.github.lumenridge.shiftcue.platform.TargetApps
+import io.github.lumenridge.shiftcue.ui.*
+import io.github.lumenridge.shiftcue.ui.theme.ShiftCueTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val model by viewModels<ShiftViewModel>()
+    private var homeRequest by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MaterialTheme { Surface {} } }
+        setContent { ShiftCueTheme { DashboardContent() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homeRequest++
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.refresh()
+    }
+
+    @Composable
+    private fun DashboardContent() {
+        val state by model.dashboard.collectAsStateWithLifecycle()
+        val failed by model.loadFailed.collectAsStateWithLifecycle()
+        val health by model.health.collectAsStateWithLifecycle()
+        val dirty by model.dirty.collectAsStateWithLifecycle()
+        val apps by model.apps.collectAsStateWithLifecycle()
+        var tab by rememberSaveable(homeRequest) { mutableIntStateOf(0) }
+        var focusNotifications by rememberSaveable { mutableStateOf(false) }
+        val snackbar = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
+        LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it) } }
+
+        val calendar = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::importCalendar) }
+        fun pickCalendar() = calendar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        val request = rememberLauncherForActivityResult(RequestMultiplePermissions()) { model.refresh() }
+        var askedLocation by rememberSaveable { mutableStateOf(false) }
+        var askedAlerts by rememberSaveable { mutableStateOf(false) }
+
+        fun permission(index: Int) {
+            val packageUri = Uri.fromParts("package", packageName, null)
+            val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            val target = when (index) {
+                0 -> if (!health[0] && (!askedLocation || shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION))) {
+                    askedLocation = true
+                    request.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                    return
+                } else details
+                1 -> details
+                2 -> if (Build.VERSION.SDK_INT >= 33 && !askedAlerts &&
+                    checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    askedAlerts = true
+                    request.launch(arrayOf(POST_NOTIFICATIONS))
+                    return
+                } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                3 -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+                4 -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                else -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            }
+            runCatching { startActivity(target) }.recoverCatching { startActivity(details) }
+                .onFailure { message("请从系统设置打开应用权限页") }
+        }
+
+        val data = state
+        if (data == null || failed) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (failed) Button(onClick = model::retry) { Text("读取失败，点击重试") }
+                else CircularProgressIndicator()
+            }
+            return
+        }
+        val config = data.config
+        MainScaffold(tab, { tab = it; focusNotifications = false }, snackbar) { page ->
+            when (page) {
+                0 -> HomeScreen(
+                    config, data.state, WorkCalendar(config.rules.calendar, data.calendar.pack),
+                    health, dirty, config.targetAppPackage != null &&
+                        apps?.none { it.packageName == config.targetAppPackage } == true,
+                    data.logs.firstOrNull { "异常" in it }, model::toggle, model::correct, ::permission,
+                    onOpen = { TargetApps.open(this, config.targetAppPackage) },
+                    onPlace = { tab = 1 }, onLink = { tab = 3 },
+                    onDiagnostics = { focusNotifications = it; tab = 4 },
+                )
+                1 -> PlaceScreen(config, { permission(0) }, model::save, ::message)
+                2 -> ScheduleScreen(config, data.calendar.pack, data.calendar.imported, ::pickCalendar, model::save)
+                3 -> LinkScreen(config, apps.orEmpty(), model::save)
+                4 -> SectionCard("权限与提示") {
+                    Text("检查上班和下班提醒的通知权限与声音设置。")
+                    Button(onClick = { permission(2) }) { Text("通知设置") }
+                }
+            }
+        }
     }
 }
