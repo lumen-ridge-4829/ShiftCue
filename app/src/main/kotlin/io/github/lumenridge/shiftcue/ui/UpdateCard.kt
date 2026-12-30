@@ -68,9 +68,14 @@ internal fun UpdateDialogs(state: UpdateState, flow: UpdateFlow) {
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (release.name != release.tag) Text(release.name, style = MaterialTheme.typography.titleMedium)
-                        Text(release.body.ifBlank { "该版本未提供更新说明。" })
+                        if (release.body.isNotBlank()) Text(release.body)
+                        else if (release.apk != null) {
+                            TextButton(onClick = { context.browseRelease(release.htmlUrl) }) {
+                                Text("在发布页查看更新说明")
+                            }
+                        }
                         when {
-                            release.apk == null -> Banner("此版本没有可供下载的 APK，请查看发布页。", Tone.WARNING)
+                            release.apk == null -> Banner("未能确认安装包或校验文件，请查看发布页。", Tone.WARNING)
                             release.checksum != null -> Text("下载后将校验 SHA-256。")
                             else -> Text("此版本未提供独立的 SHA-256 校验文件。")
                         }

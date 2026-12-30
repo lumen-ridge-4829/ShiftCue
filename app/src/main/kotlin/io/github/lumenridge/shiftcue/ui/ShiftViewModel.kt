@@ -13,7 +13,6 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.lumenridge.shiftcue.BuildConfig
 import io.github.lumenridge.shiftcue.data.ApkDownloader
 import io.github.lumenridge.shiftcue.data.PublicHttps
-import io.github.lumenridge.shiftcue.domain.update.checkForUpdate
 import androidx.lifecycle.viewModelScope
 import io.github.lumenridge.shiftcue.data.LocalCalendar
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
@@ -49,7 +48,7 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
     private val engine = app.runtime
     internal val updates = UpdateFlow(
         viewModelScope,
-        lookup = { checkForUpdate(BuildConfig.VERSION_NAME, PublicHttps::latestRelease) },
+        lookup = { PublicHttps.checkUpdate(BuildConfig.VERSION_NAME) },
         transfer = { release, progress ->
             withContext(Dispatchers.IO) { ApkDownloader(app.cacheDir).download(release, progress) }
         },

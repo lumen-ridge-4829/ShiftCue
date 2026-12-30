@@ -1,8 +1,11 @@
 package io.github.lumenridge.shiftcue.data
 
 import io.github.lumenridge.shiftcue.domain.calendar.*
+import io.github.lumenridge.shiftcue.domain.update.UpdateResult
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.CancellationException
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import org.junit.Assert.*
@@ -10,17 +13,107 @@ import org.junit.Test
 import kotlinx.coroutines.runBlocking
 
 class PublicHttpsTest {
-    private class Stub(url: URL, val code: Int, val location: String?) : HttpsURLConnection(url) {
+    private class Stub(url: URL, val code: Int, val location: String?, val body: String = "{}") : HttpsURLConnection(url) {
         var closed = false
         override fun getResponseCode() = code
         override fun getHeaderField(key: String?) = if (key == "Location") location else null
-        override fun getInputStream() = ByteArrayInputStream("{}".encodeToByteArray())
+        override fun getInputStream(): ByteArrayInputStream {
+            check(requestMethod == "GET" && code == 200)
+            return ByteArrayInputStream(body.encodeToByteArray())
+        }
         override fun disconnect() { closed = true }
         override fun connect() {}
         override fun usingProxy() = false
         override fun getCipherSuite() = "test"
         override fun getLocalCertificates() = null
         override fun getServerCertificates() = emptyArray<java.security.cert.Certificate>()
+    }
+
+    private val releases = "https://github.com/lumen-ridge-4829/ShiftCue/releases"
+    private val apk = "$releases/download/v1.1.0/ShiftCue-v1.1.0.apk"
+    private val cdn = "https://release-assets.githubusercontent.com/file"
+
+    @Test fun aRateLimitedCheckFindsTheVerifiedUpdateWithoutDownloadingIt() = runBlocking {
+        for (status in listOf(403, 429)) {
+            val calls = mutableListOf<Stub>()
+            val client = PublicReader { url ->
+                when (url.toString()) {
+                    "$releases/latest" -> Stub(url, 302, "$releases/tag/v1.1.0")
+                    apk, "$apk.sha256" -> Stub(url, 302, cdn)
+                    else -> Stub(url, status, null)
+                }.also(calls::add)
+            }
+            val result = client.checkUpdate("1.0.0")
+            assertTrue(result.toString(), result is UpdateResult.Available)
+            val release = (result as UpdateResult.Available).release
+            assertEquals("v1.1.0", release.tag)
+            assertEquals(apk, release.apk?.url)
+            assertEquals("$apk.sha256", release.checksum?.url)
+            assertEquals(listOf("GET", "GET", "HEAD", "HEAD"), calls.map { it.requestMethod })
+            assertTrue(calls.all { it.closed && !it.instanceFollowRedirects && !it.doOutput })
+        }
+    }
+
+    @Test fun healthyApiKeepsReleaseNotesAndMakesOnlyOneRequest() = runBlocking {
+        val calls = mutableListOf<Stub>()
+        val client = PublicReader { url ->
+            Stub(url, 200, null, """{"tag_name":"v1.1.0","body":"更新说明"}""").also(calls::add)
+        }
+        val found = client.checkUpdate("1.0.0") as UpdateResult.Available
+        assertEquals("更新说明", found.release.body)
+        assertEquals("api.github.com", calls.single().url.host)
+    }
+
+    @Test fun noProbesForAnEqualOrOlderVersionEvenAfterApiTimeout() = runBlocking {
+        for (installed in listOf("1.1.0", "2.0.0")) {
+            val client = PublicReader { url ->
+                if (url.host == "api.github.com") throw SocketTimeoutException()
+                assertEquals("$releases/latest", url.toString())
+                Stub(url, 302, "/lumen-ridge-4829/ShiftCue/releases/tag/v1.1.0")
+            }
+            assertEquals(UpdateResult.UpToDate, client.checkUpdate(installed))
+        }
+    }
+
+    @Test fun badRedirectsPreserveApiFailureWithoutFollowingOrProbing() = runBlocking {
+        for (target in listOf(null, "http://github.com/x", "https://other.example.org/tag/v1.1.0",
+            "$releases/tag/invalid", "$releases/tag/v1.1.0?query", "$releases/tag/v1.1.0/other",
+            "https://github.com/example/other/releases/tag/v1.1.0", "not a url")) {
+            val client = PublicReader { url ->
+                if (url.host == "api.github.com") Stub(url, 429, null)
+                else {
+                    assertEquals("$releases/latest", url.toString())
+                    Stub(url, 302, target)
+                }
+            }
+            val result = client.checkUpdate("1.0.0") as UpdateResult.Failure
+            assertTrue("429" in result.message)
+        }
+    }
+
+    @Test fun incompleteOrUntrustedAssetPairOnlyOffersTheReleasePage() = runBlocking {
+        for (invalid in listOf(apk, "$apk.sha256", "untrusted")) {
+            val client = PublicReader { url ->
+                when (url.toString()) {
+                    "$releases/latest" -> Stub(url, 302, "$releases/tag/v1.1.0")
+                    invalid -> Stub(url, 404, null)
+                    apk -> Stub(url, 302, cdn)
+                    "$apk.sha256" -> Stub(url, 302, "https://example.org/download")
+                    else -> Stub(url, 503, null)
+                }
+            }
+            val release = (client.checkUpdate("1.0.0") as UpdateResult.Available).release
+            assertEquals("$releases/tag/v1.1.0", release.htmlUrl)
+            assertNull(release.apk)
+            assertNull(release.checksum)
+        }
+    }
+
+    @Test fun cancellationNeverStartsAnotherRequest() {
+        var calls = 0
+        val client = PublicReader { calls++; throw CancellationException() }
+        assertThrows(CancellationException::class.java) { runBlocking { client.checkUpdate("1.0.0") } }
+        assertEquals(1, calls)
     }
 
     @Test fun metadataRequestsAreAnonymousBoundedGets() = runBlocking {
