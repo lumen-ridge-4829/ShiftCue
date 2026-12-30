@@ -87,7 +87,7 @@ private val minTouchTarget = 48.dp
 private val privacyIconSize = 18.dp
 private val privacyHorizontalPadding = 12.dp
 private val noInsets = WindowInsets(0, 0, 0, 0)
-private const val PrivacyLabel = "纯本地 · 零联网"
+private const val PrivacyLabel = "位置纯本地 · 仅更新与日历联网"
 
 @Composable
 fun MainScaffold(
@@ -322,9 +322,9 @@ private fun PrivacyDialog(onDismiss: () -> Unit) {
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(ShiftCueSpacing.xs),
             ) {
-                Text("零 INTERNET 权限。提醒和规则功能均在本机运行。")
-                Text("零云备份。地点、配置和诊断日志保存在本机。")
-                Text("零定位上报。定位仅用于上班监听窗和你主动发起的位置获取或实时诊断。")
+                Text("位置与配置只保存在本机，不上传。日常提醒和工作日判定均离线运行。")
+                Text("只有你主动查更新、下载更新包或刷新公开节假日时，才通过 HTTPS 读取数据。安装由系统提示并由你确认。")
+                Text("已关闭自动备份。手动导出的文件包含地点和配置，请妥善保管。")
             }
         },
         confirmButton = { Button(onClick = onDismiss) { Text("我知道了") } },

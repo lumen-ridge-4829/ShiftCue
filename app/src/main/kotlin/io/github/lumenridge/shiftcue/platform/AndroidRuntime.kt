@@ -24,7 +24,7 @@ val Context.shiftRuntime get() = (applicationContext as ShiftApplication).runtim
 class AndroidRuntime(private val app: Application) : RuntimePort {
     val runs = RunStore(app.shiftStore)
     val settings = ConfigStore(app.shiftStore)
-    val calendars = CalendarStore(app, app.shiftStore)
+    val calendars = CalendarStore(app.shiftStore) { app.assets.open(it).readDocument() }
     private val alarms = checkNotNull(app.getSystemService(AlarmManager::class.java))
     private val pending by lazy { app.getSharedPreferences("cancellation", Context.MODE_PRIVATE) }
     @Volatile private var stopping = false
@@ -32,7 +32,10 @@ class AndroidRuntime(private val app: Application) : RuntimePort {
     override suspend fun read() = runs.state.first()
     override suspend fun write(value: RunState) = runs.save(value)
     override suspend fun config() = settings.config.first()
-    override suspend fun calendar() = WorkCalendar(config().rules.calendar, calendars.calendar.first().pack)
+    override suspend fun calendar(): WorkCalendar {
+        val rules = config().rules.calendar
+        return WorkCalendar(rules, calendars.catalog.first()[rules.region]?.pack)
+    }
     override suspend fun log(message: String) = runs.log(message)
     override fun dirty() = stopping || pending.getBoolean("stop", false)
     override fun markDirty(value: Boolean) {

@@ -179,7 +179,7 @@ object CalendarPackParser {
         return map { it.stringValue(field) }
     }
 
-    private fun countPropertySeparators(text: String): Int {
+    internal fun countPropertySeparators(text: String): Int {
         var properties = 0
         var inString = false
         var escaped = false

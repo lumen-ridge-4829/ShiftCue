@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
 import io.github.lumenridge.shiftcue.domain.calendar.DayException
+import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -38,6 +39,8 @@ class ConfigPersistenceTest {
         rules = defaults.rules.copy(
             calendar = defaults.rules.calendar.copy(
                 mode = CalendarMode.CHINA_STATUTORY,
+                region = HolidayRegion.JAPAN,
+                sourceUrl = "https://calendar.example.org/japan.json",
                 weekdays = setOf(DayOfWeek.SATURDAY),
                 exceptions = mapOf(date to DayException.ENABLE, date.plusDays(1) to DayException.SKIP),
             ),
@@ -60,13 +63,22 @@ class ConfigPersistenceTest {
         }
     }
 
+    @Test fun priorBackupDefaultsToMainlandWithoutAUrl() {
+        val old = ConfigCodec.encode(defaults).replace("\"version\":2", "\"version\":1")
+            .replace("\"region\":\"CN_MAINLAND\",\"sourceUrl\":null,", "")
+        assertEquals(defaults, ConfigCodec.decode(old))
+    }
+
     @Test fun malformedOrIncompleteBackupIsRejectedBeforeSaving() {
         val json = ConfigCodec.encode(defaults)
         val invalidBackups = listOf(
             json.dropLast(1),
-            json.replace("\"version\":1", "\"version\":2"),
-            json.replace("\"version\":1", "\"version\":2,\"version\":1"),
-            json.replace("\"version\":1", "\"enabled\":true,\"version\":1"),
+            json.replace("\"version\":2", "\"version\":3"),
+            json.replace("\"version\":2", "\"version\":1,\"version\":2"),
+            json.replace("\"version\":2", "\"enabled\":true,\"version\":2"),
+            json.replace("\"sourceUrl\":null", "\"sourceUrl\":\"http://example.org/file\""),
+            json.replace("CN_MAINLAND", "INVALID"),
+            json.replace("\"region\":\"CN_MAINLAND\",", ""),
             json.replace("\"longitude\":null", "\"longitude\":0"),
             json.replace("\"latitude\":null", "\"latitude\":95"),
             json.replace("\"radiusMeters\":200", "\"radiusMeters\":\"200\""),

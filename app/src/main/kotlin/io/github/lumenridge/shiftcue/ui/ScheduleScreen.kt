@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -17,14 +18,19 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.lumenridge.shiftcue.data.LocalCalendar
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
-import io.github.lumenridge.shiftcue.domain.calendar.CalendarPack
-import io.github.lumenridge.shiftcue.domain.calendar.CalendarRules
 import io.github.lumenridge.shiftcue.domain.calendar.DayException
+import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
+import io.github.lumenridge.shiftcue.domain.calendar.validCalendarUrl
 import io.github.lumenridge.shiftcue.ui.theme.LocalExtendedColors
 import java.time.DayOfWeek
 import java.time.Instant
@@ -36,8 +42,9 @@ import java.time.ZonedDateTime
 @Composable
 fun ScheduleScreen(
     config: ShiftCueConfig,
-    pack: CalendarPack,
-    imported: Boolean,
+    catalog: Map<HolidayRegion, LocalCalendar>,
+    refresh: CalendarRefresh,
+    onRefresh: (HolidayRegion, String?) -> Unit,
     onImport: () -> Unit,
     onSave: (ShiftCueConfig) -> Unit,
 ) {
@@ -49,8 +56,15 @@ fun ScheduleScreen(
     var weekdays by rememberFormField(calendar.weekdays)
     var exceptions by rememberFormField(calendar.exceptions)
     var notes by rememberFormField(rules.exceptionNotes)
+    var draftRegion by rememberFormField(calendar.region)
+    var sourceDrafts by rememberFormField(mapOf(calendar.region to calendar.sourceUrl.orEmpty()))
     var editingStart by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var addingException by rememberSaveable { mutableStateOf(false) }
+    val statutory = mode == CalendarMode.CHINA_STATUTORY
+    val region = draftRegion
+    val sourceDraft = sourceDrafts[region].orEmpty()
+    val sourceUrl = sourceDraft.trim().ifEmpty { null }
+    val invalidSource = sourceUrl != null && !validCalendarUrl(sourceUrl)
     val now = ZonedDateTime.now()
     val today = now.toLocalDate()
     val minutes = (end.toSecondOfDay() - start.toSecondOfDay()) / 60
@@ -112,7 +126,7 @@ fun ScheduleScreen(
                         }
                     }
                 }
-                if (mode == CalendarMode.CUSTOM_WEEKDAYS) {
+                if (!statutory) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DayOfWeek.values().forEach { day ->
                             val checked = day in weekdays
@@ -128,15 +142,23 @@ fun ScheduleScreen(
                         Banner("未选择任何工作日，只有单日补班例外会触发自动监听。", Tone.WARNING)
                     }
                 } else {
-                    Text("中国大陆法定调休离线包 · ${pack.version}")
-                    Text(if (imported) "数据来源 · 内置与本地导入" else "数据来源 · 内置")
-                    Text("覆盖范围\n" + pack.years.keys.sorted().joinToString("\n") {
-                        "$it-01-01 至 $it-12-31"
-                    })
-                    if (today.year !in pack.years) {
-                        Banner("离线日历未覆盖 ${today.year} 年，请导入该年度日历或切回自定义星期。", Tone.WARNING)
+                    val activeRegion = calendar.region.takeIf { calendar.mode == CalendarMode.CHINA_STATUTORY }
+                    if (activeRegion != region) {
+                        Text("当前生效 · ${activeRegion?.displayName ?: "自定义星期"}。保存日程后应用所选地区。")
                     }
-                    FilledTonalButton(onClick = onImport) { Text("导入离线日历（JSON/TXT）") }
+                    HolidayPanel(
+                        region = region,
+                        onRegionChange = { draftRegion = it },
+                        local = catalog[region],
+                        year = today.year,
+                        sourceDraft = sourceDraft,
+                        onSourceChange = { sourceDrafts = sourceDrafts + (region to it) },
+                        invalidSource = invalidSource,
+                        hasSourceUrl = sourceUrl != null,
+                        refresh = refresh,
+                        onRefresh = { onRefresh(region, sourceUrl) },
+                        onImport = onImport,
+                    )
                 }
             }
         }
@@ -182,13 +204,19 @@ fun ScheduleScreen(
         }
         item {
             Button(
-                enabled = error == null,
+                enabled = error == null && (!statutory || !invalidSource),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 onClick = {
                     onSave(config.copy(rules = rules.copy(
                         windowStart = start,
                         windowEnd = end,
-                        calendar = CalendarRules(mode, weekdays, exceptions),
+                        calendar = calendar.copy(
+                            mode = mode,
+                            weekdays = weekdays,
+                            exceptions = exceptions,
+                            region = if (statutory) region else calendar.region,
+                            sourceUrl = if (statutory) sourceUrl else calendar.sourceUrl,
+                        ),
                         exceptionNotes = notes.filterKeys { it in exceptions },
                     )))
                 },
@@ -214,6 +242,126 @@ fun ScheduleScreen(
         }
     }
 }
+
+@Composable
+private fun HolidayPanel(
+    region: HolidayRegion,
+    onRegionChange: (HolidayRegion) -> Unit,
+    local: LocalCalendar?,
+    year: Int,
+    sourceDraft: String,
+    onSourceChange: (String) -> Unit,
+    invalidSource: Boolean,
+    hasSourceUrl: Boolean,
+    refresh: CalendarRefresh,
+    onRefresh: () -> Unit,
+    onImport: () -> Unit,
+) {
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    val years = local?.pack?.years.orEmpty().keys.sorted()
+    val availableOnline = region != HolidayRegion.CUSTOM_IMPORTED || hasSourceUrl
+    Text("日历地区", style = MaterialTheme.typography.labelLarge)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HolidayRegion.entries.forEach { option ->
+            Row(
+                Modifier.heightIn(min = 48.dp)
+                    .selectable(region == option, role = Role.RadioButton, onClick = { onRegionChange(option) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = region == option, onClick = null)
+                Text(option.displayName, Modifier.padding(horizontal = 8.dp))
+            }
+        }
+    }
+
+    Text(
+        when (region) {
+            HolidayRegion.CN_MAINLAND -> "中国大陆法定调休离线包"
+            HolidayRegion.JAPAN -> "日本法定节假日离线包"
+            HolidayRegion.CUSTOM_IMPORTED -> "自定义导入日历"
+        },
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Text("数据来源 · ${local?.source ?: "暂无"}")
+    Text("覆盖年份 · ${years.joinToString("、").ifEmpty { "暂无" }}")
+    Text("最后更新时间 · ${local?.updatedAt ?: "暂无"}")
+    Text("单日请假或补班例外优先于日历规则。")
+    if (year !in years) {
+        Banner("离线日历未覆盖 ${year} 年。未覆盖的日期仅按单日例外处理。", Tone.WARNING)
+    }
+
+    Text("日常提醒使用本地日历。仅手动刷新时联网。")
+    FilledTonalButton(
+        onClick = onRefresh,
+        enabled = availableOnline && !invalidSource && !refresh.loading,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        if (refresh.loading) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            when {
+                !refresh.loading -> "在线刷新节假日数据"
+                refresh.region != null && refresh.region != region -> "正在刷新${refresh.region.displayName}日历…"
+                else -> "正在刷新节假日数据…"
+            },
+        )
+    }
+    if (refresh.region == region) {
+        refresh.message?.let { message ->
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Banner(message, if (refresh.failed) Tone.ERROR else Tone.SUCCESS)
+            }
+        }
+    }
+    FilledTonalButton(
+        onClick = onImport,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Text("导入离线日历（JSON/TXT）")
+    }
+    Text("本地文件保存到「自定义导入」。选择该地区并保存日程后即可生效。")
+    if (!availableOnline) {
+        Text("可在高级设置中填写公开 HTTPS 地址来刷新自定义日历。")
+    }
+
+    TextButton(onClick = { showAdvanced = !showAdvanced }) {
+        Text(if (showAdvanced) "收起高级设置" else "高级设置")
+    }
+    if (showAdvanced) {
+        key(region.name) {
+            OutlinedTextField(
+                value = sourceDraft,
+                onValueChange = onSourceChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("节假日更新地址") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                singleLine = true,
+                isError = invalidSource,
+                supportingText = {
+                    Text(
+                        when {
+                            invalidSource -> "请输入公开 HTTPS 地址，禁止包含账号、密码或访问令牌。"
+                            region == HolidayRegion.CUSTOM_IMPORTED -> "留空时可从本地文件导入。"
+                            else -> "留空时使用该地区的默认更新源。"
+                        },
+                    )
+                },
+            )
+        }
+        Text("请勿在地址中填写访问令牌或其他凭据。保存日程后，此地址会进入配置备份。")
+    } else if (invalidSource) {
+        Banner("请在高级设置中修正节假日更新地址。", Tone.ERROR)
+    }
+}
+
+private val HolidayRegion.displayName: String
+    get() = when (this) {
+        HolidayRegion.CN_MAINLAND -> "中国大陆"
+        HolidayRegion.JAPAN -> "日本"
+        HolidayRegion.CUSTOM_IMPORTED -> "自定义导入"
+    }
 
 // A tab may be restored after a backup import. Scope its saved draft to the
 // original field value, including across process death where enum hashes change.

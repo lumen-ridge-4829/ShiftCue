@@ -63,4 +63,28 @@ class UiSmokeTest {
         waitForIdle()
         onNodeWithText("地点围栏").assertIsDisplayed()
     }
+
+    @Test fun diagnosticsAndRegionSwitchAreUsableOffline(): Unit = with(rule) {
+        waitUntil(15000) { onAllNodesWithText("诊断").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("诊断").performClick()
+        waitForIdle()
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("版本与更新"))
+        onNodeWithText("当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）").assertExists()
+        onNodeWithText("检查更新").assertIsEnabled()
+        onNodeWithText("日程").performClick()
+        waitForIdle()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        onNodeWithText("离线法定日历").performClick()
+        onNodeWithText("日本").performScrollTo().performClick()
+        onNodeWithText("日本法定节假日离线包").assertExists()
+        onNodeWithText("覆盖年份 · 2026、2027").assertExists()
+        onNodeWithText("在线刷新节假日数据").assertIsEnabled()
+        onNodeWithText("自定义导入").performScrollTo().performClick()
+        onNodeWithText("在线刷新节假日数据").assertIsNotEnabled()
+        onNodeWithText("高级设置").performScrollTo().performClick()
+        onNodeWithText("节假日更新地址").performTextReplacement("http://example.org/calendar.json")
+        onNodeWithText("在线刷新节假日数据").assertIsNotEnabled()
+        onNodeWithText("节假日更新地址").performTextReplacement("https://example.org/calendar.json")
+        onNodeWithText("在线刷新节假日数据").assertIsEnabled()
+    }
 }

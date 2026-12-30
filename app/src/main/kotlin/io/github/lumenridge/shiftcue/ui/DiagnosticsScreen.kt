@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lumenridge.shiftcue.domain.PlaceProfile
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.platform.LocationProbe
@@ -62,7 +63,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 
 @Composable
-fun DiagnosticsScreen(
+internal fun DiagnosticsScreen(
+    updates: UpdateFlow,
     config: ShiftCueConfig,
     focusNotifications: Boolean,
     logs: List<String>,
@@ -75,6 +77,8 @@ fun DiagnosticsScreen(
     onCalendar: () -> Unit,
     error: String?,
 ) {
+    val updateState by updates.state.collectAsStateWithLifecycle()
+    UpdateDialogs(updateState, updates)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val place = config.place
@@ -163,10 +167,11 @@ fun DiagnosticsScreen(
             }
         }
         item("notifications") { NotificationTools(onTest) }
+        item("updates") { UpdateCard(updateState, updates) }
         item("config") {
             SectionCard("配置导出与导入") {
                 Text("通过系统文件选择器本地读写，不申请存储权限，不联网。", style = MaterialTheme.typography.bodyMedium)
-                Banner("导出文件包含你填写的地点坐标和目标应用包名，请妥善保管。", Tone.WARNING)
+                Banner("导出文件含地点坐标、目标应用包名和自定义日历地址，请妥善保管。", Tone.WARNING)
                 if (error != null) Banner(error, Tone.ERROR)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), contentPadding = toolPadding) {

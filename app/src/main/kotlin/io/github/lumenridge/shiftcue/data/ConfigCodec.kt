@@ -6,6 +6,7 @@ import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarRules
 import io.github.lumenridge.shiftcue.domain.calendar.DayException
+import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
 import java.time.DateTimeException
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -22,7 +23,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 object ConfigCodec {
-    private const val VERSION = 1
+    private const val VERSION = 2
     private val numberPattern = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
 
     fun encode(config: ShiftCueConfig): String = buildJsonObject {
@@ -41,6 +42,8 @@ object ConfigCodec {
             with(config.rules) {
                 put("calendar", buildJsonObject {
                     put("mode", calendar.mode.name)
+                    put("region", calendar.region.name)
+                    put("sourceUrl", JsonPrimitive(calendar.sourceUrl))
                     put("weekdays", buildJsonArray {
                         calendar.weekdays.sorted().forEach { add(it.name) }
                     })
@@ -65,7 +68,8 @@ object ConfigCodec {
     fun decode(text: String): ShiftCueConfig {
         try {
             val root = Json.parseToJsonElement(text).fields("version", "place", "rules", "targetAppPackage")
-            require(root.integer("version") == VERSION) { "配置文件版本不受支持" }
+            val version = root.integer("version")
+            require(version in 1..VERSION) { "配置文件版本不受支持" }
             val place = root.getValue("place").fields(
                 "placeName", "latitude", "longitude", "radiusMeters", "maxAccuracyMeters", "conservativeMode",
             )
@@ -73,7 +77,9 @@ object ConfigCodec {
                 "calendar", "windowStart", "windowEnd", "offDutyEnabled", "workDurationMinutes",
                 "earliestOffDutyTime", "useEarliestFloor", "exceptionNotes",
             )
-            val calendar = rules.getValue("calendar").fields("mode", "weekdays", "exceptions")
+            val rawCalendar = rules.getValue("calendar")
+            val calendar = if (version == 1) rawCalendar.fields("mode", "weekdays", "exceptions")
+                else rawCalendar.fields("mode", "weekdays", "exceptions", "region", "sourceUrl")
             val weekdaysArray = calendar.getValue("weekdays") as? JsonArray ?: invalid()
             val weekdays = weekdaysArray.map { DayOfWeek.valueOf(it.string()) }.toSet()
             require(weekdays.size == weekdaysArray.size) { "工作星期重复" }
@@ -94,7 +100,13 @@ object ConfigCodec {
                     conservativeMode = place.boolean("conservativeMode"),
                 ),
                 rules = RuleProfile(
-                    calendar = CalendarRules(CalendarMode.valueOf(calendar.getValue("mode").string()), weekdays, exceptions),
+                    calendar = CalendarRules(
+                        mode = CalendarMode.valueOf(calendar.getValue("mode").string()),
+                        weekdays = weekdays,
+                        exceptions = exceptions,
+                        region = calendar["region"]?.let { HolidayRegion.valueOf(it.string()) } ?: HolidayRegion.CN_MAINLAND,
+                        sourceUrl = calendar["sourceUrl"]?.takeUnless { it == JsonNull }?.string(),
+                    ),
                     windowStart = LocalTime.parse(rules.getValue("windowStart").string()),
                     windowEnd = LocalTime.parse(rules.getValue("windowEnd").string()),
                     offDutyEnabled = rules.boolean("offDutyEnabled"),
