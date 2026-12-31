@@ -1,74 +1,103 @@
-# 到点打 · ShiftCue
+# ShiftCue
 
-[![Privacy](https://img.shields.io/badge/Location%20Data-100%25%20Local-brightgreen)](#隐私与安全承诺)
-[![Platform](https://img.shields.io/badge/Android-12%2B%20(API%2031--36)-3DDC84)](#技术栈)
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
+[![Privacy](https://img.shields.io/badge/Location%20Data-100%25%20Local-brightgreen)](#privacy-and-security)
+[![Platform](https://img.shields.io/badge/Android-12%2B%20(API%2031--36)-3DDC84)](#tech-stack)
+[![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87%20%7C%20%E6%97%A5%E6%9C%AC%E8%AA%9E-blue)](#multilingual-support)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-**到点打（ShiftCue）** 是一款**位置纯本地、最小网络边界、完全可配置**的开源 Android 通勤与工时提醒工具。  
-在用户设定的工作日与时间窗内，检测到达目标地点围栏后发出提醒并支持一键打开用户自选的目标应用；在记录当日到岗起点后，按用户设定的工时与最早下班时刻自动倒计时提醒下班。
+**ShiftCue** is an open-source, **on-device-only, minimal-network, fully configurable** Android commute and work-duration reminder app.  
+During your configured workdays and arrival window, ShiftCue detects entry into your work geofence, posts an arrival reminder, and lets you open a chosen target app with one tap. Once today's arrival time is logged, it counts down automatically using your minimum work duration and earliest off-duty time to send an off-duty reminder.
 
-> **合规声明**：本应用仅提供本地地理围栏与定时提醒以及用户主动点击后的应用唤起，**不提供**自动代打卡、无障碍自动点击、模拟定位或任何数据上传功能。
-
----
-
-## 核心特性
-
-- **位置与配置 100% 本机不上传**：所有地点坐标、规则配置与诊断日志仅保存在本机，关闭系统云备份（`allowBackup=false`），不接入第三方定位/地图/分析 SDK；`INTERNET` 权限**仅用于**只读检查 GitHub Releases 更新与在线刷新公开法定节假日 JSON 数据。
-- **全参数可自定义**：
-  - **地点围栏**：自定义名称、经纬度（支持一键获取当前位置 / 手动输入 / 粘贴坐标解析）、触发半径（50–1000m）、定位精度阈值与保守进圈模式。
-  - **多地区法定工作日历（支持在线独立更新）**：内置 **中国大陆（2026–2027 含调休）** 与 **日本（2026–2027 国民の祝日/振替休日/国民の休日）**，支持在线一键刷新远端 `calendars/*.json`（与 App 发版解耦）及 SAF 本地导入，日常判定 100% 离线。
-  - **上班监听窗**：仅在设定时间窗内由精确闹钟拉起前台定位服务，触发一次或到达截止时间立即停服省电；拒绝订阅前缓存、超 60 秒旧点与模拟定位。
-  - **目标应用自选**：合规列举本机桌面可启动应用供自选（无需 `QUERY_ALL_PACKAGES`），或设为「仅提醒不打开应用」。
-  - **下班倒计时**：支持自定义最低工时与最早下班时刻（`max(起点 + 工时, 最早下班时刻)`），默认以首次点击当日上班通知为起点（重复点击不顺延），同时支持主页手动记录/修正今日到岗时间。
-- **高可靠状态机**：防重复优先去重、重启/改时间/改时区/升级自动恢复闹钟、诊断与测试通知严格隔离不污染正式计时。
-- **配置便携**：通过系统文件选择器（SAF）导出/导入本机 JSON 规则配置。
-- **应用内检查与下载更新**：支持手动检查 GitHub Releases 新版本与更新日志，应用内下载 APK（带进度与可选 SHA-256 校验）并拉起系统安装器直接更新。
+> **Compliance notice**: ShiftCue provides local geofence and scheduled reminders plus user-initiated app launches when you tap a notification. It does **not** provide automated clock-in/check-in, Accessibility auto-tapping, mock location spoofing, or any data upload.
 
 ---
 
-## 技术栈
+## Key Features
 
-- **语言与 UI**：Kotlin + Jetpack Compose（Material Design 3）
-- **构建系统**：标准 Android Gradle（Min SDK 31 / Target SDK 36）
-- **本地存储**：Jetpack DataStore（Preferences）
-- **研发与文档**：
-  - 产品需求与验收标准：[docs/prd/v1.0.md](docs/prd/v1.0.md)
-  - 协作规范：所有需求、缺陷与代码变更均通过 GitHub Issues 与 Pull Requests 跟踪与审查。
+- **100% On-Device Location and Config**: All place coordinates, rules, and diagnostic logs stay strictly on your device. Cloud backup is disabled (`allowBackup=false`), and no third-party location, map, or analytics SDKs are bundled. The `INTERNET` permission is used **only** for read-only GitHub Releases update checks/downloads and refreshing public holiday JSON calendars.
+- **Trilingual Support (`v1.1.0`)**: Full **English / 简体中文 / 日本語** localization across the UI, notification channels, reminders, and diagnostics—defaulting to **Follow system** with **English** fallback, Android 13+ Per-App Language sync, and complete independence from your holiday calendar region. See [Multilingual Support](#multilingual-support).
+- **Fully Configurable Rules**:
+  - **Work geofence**: Custom place name, latitude/longitude (one-tap current location, manual entry, or pasted `lat,lon` coordinate parsing), trigger radius (50–1000 m), max allowed accuracy threshold (20–300 m), and conservative mode (`distance + accuracy <= radius`).
+  - **Multi-region public holiday calendars (independent online refresh)**: Built-in **China Mainland (2026–2027, including statutory adjusted workdays)** and **Japan (2026–2027, National Holidays / Substitute Holidays / Citizens' Holidays)** presets, custom weekdays, and single-day date overrides (skip for leave / enable for extra shift; note limit expanded to 50 characters in `v1.1.0`). Supports one-tap online refresh from remote `calendars/*.json` (decoupled from app releases) and local SAF import; daily schedule evaluation runs 100% offline.
+  - **Arrival window**: Exact alarms launch the foreground location monitor only during the configured arrival window, stopping immediately after a single trigger or at window end to save battery; rejects pre-subscription cached fixes, fixes older than 60 seconds, and mock locations.
+  - **Target app**: Lists installed launcher apps via compliant `ACTION_MAIN` + `CATEGORY_LAUNCHER` queries (no `QUERY_ALL_PACKAGES`), or can be set to **Notify only (don't open app)**.
+  - **Off-duty countdown**: Configurable minimum work duration and earliest off-duty time (`max(arrival + duration, earliest off-duty time)`). Defaults to the first tap on today's official arrival notification as the start time (repeat taps do not shift the timer), and supports manually logging or editing today's arrival time on the Home screen.
+- **High-Reliability State Machine**: Deduplication-first persistence before posting reminders; automatic alarm recovery across reboots, time/timezone changes, app updates, and exact-alarm permission changes; strict isolation so live location checks and test notifications (`[Test]` / `[测试]` / `[テスト]`) never affect official arrival deduplication or off-duty timers.
+- **Portable Configuration**: Export and import local JSON rule configurations via Android's Storage Access Framework (SAF) with zero storage permissions.
+  - Legacy (`v1.0` / `v1.0.1`) configuration JSON files import losslessly into `v1.1.0` without overwriting the device's app language preference.
+  - `v1.1.0` exports preserve 21–50-character date override notes intact without silent truncation.
+  - Importing a `v1.1.0` export back into `v1.0` / `v1.0.1` is supported only for data expressible by older versions (all date override notes `<= 20` characters); because `v1.0.1` enforces a 20-character note limit on import, configs containing 21–50-character notes cannot be imported back into `v1.0.1`.
+- **In-App Update Checks and Downloads**: Manually check GitHub Releases for newer versions and release notes, download the APK in-app (with progress tracking and SHA-256 verification when a matching `.sha256` asset is provided), and launch the system package installer via `FileProvider`.
 
 ---
 
-## 隐私与安全承诺
+## Multilingual Support
 
-1. **最小网络边界**：`INTERNET` 仅用于只读查询 GitHub Releases 与公开法定节假日 JSON，绝不上传任何位置、规则或设备信息（`usesCleartextTraffic="false"`、`allowBackup="false"`）。
-2. **绝不申请 `QUERY_ALL_PACKAGES`、无障碍权限或悬浮窗权限**（CI 自动校验 Manifest；`REQUEST_INSTALL_PACKAGES` 仅用于应用内下载新版 APK 后调用系统安装器）。
-3. **本仓库不含任何个人地址、坐标、公司名称或绑定特定办公软件的硬编码配置**。
+Starting in `v1.1.0`, ShiftCue provides built-in localization in **English**, **简体中文**, and **日本語** with zero external language packs or extra network requests:
+
+| Option | Displayed Label | System Resolution & Fallback |
+|---|---|---|
+| **Follow system** (default) | Localized (`Follow system` / `跟随系统` / `システムに従う`) | Matches `zh-CN` / `zh-Hans` → `简体中文`, `ja` / `ja-JP` → `日本語`; **all other locales fall back to `English`** (`res/values/` baseline) |
+| **Simplified Chinese** | `简体中文` (endonym) | Forces Simplified Chinese (app name: `到点打`) |
+| **Japanese** | `日本語` (endonym) | Forces Japanese (app name: `ShiftCue`) |
+| **English** | `English` (endonym) | Forces English (app name: `ShiftCue`) |
+
+- **Where to switch**: Open **Tools → App Language** (directly above **Version & Updates**). Explicit language options always appear in their native names (endonyms) so you can easily switch back even if you select an unfamiliar language.
+- **System language sync**: On **Android 13+ (API 33+)**, ShiftCue declares `locales_config.xml` and syncs bidirectionally with Android's system **Per-App Language** settings via `AppCompatDelegate.setApplicationLocales()`. On **Android 12 (API 31–32)**, your in-app choice persists reliably across cold restarts.
+- **Independent from holiday calendars and active schedules**: Changing the app language updates only the UI, notification channels (updated in-place without deleting your custom tones or importance), and notifications. It never changes your selected public holiday calendar region, configured geofence, scheduled alarms, daily arrival deduplication state, or active off-duty countdown.
 
 ---
 
-## 国产 ROM 后台与自启动提示
+## Tech Stack
 
-部分 Android 定制系统（如荣耀 MagicOS `iAware`、MIUI/HyperOS、ColorOS、OriginOS 等）默认会拦截后台进程已结束应用的静态系统广播（例如开机恢复或恢复「闹钟和提醒」权限广播）。为保障稳定提醒：
+- **Language & UI**: Kotlin + Jetpack Compose (Material Design 3)
+- **Build System**: Standard Android Gradle (Min SDK 31 / Android 12, Target SDK 36)
+- **Local Storage**: Jetpack DataStore (Preferences)
+- **Documentation & Workflow**:
+  - v1.0 Baseline PRD & Acceptance Criteria: [docs/prd/v1.0.md](docs/prd/v1.0.md)
+  - v1.1.0 Trilingual Localization PRD, Glossary & Acceptance Criteria: [docs/prd/v1.1.md](docs/prd/v1.1.md)
+  - Collaboration: All requirements, bugs, and code changes are tracked and reviewed through GitHub Issues and Pull Requests.
 
-1. 请在系统的 **电池优化 / 应用启动管理** 中允许本应用 **无限制、自启动与后台活动**；
-   权限健康卡中的绿勾仅代表 Android 系统已忽略本应用的电池优化。厂商自启动和后台活动开关仍需单独确认，未忽略电池优化也可以启用提醒。
-2. 若曾在系统设置中关闭后重新打开「闹钟和提醒」权限，请**返回本应用首页一次**，应用将立即自动对账并恢复全部上下班闹钟。
+---
 
-## 构建与发布
+## Privacy and Security
 
-使用 JDK 17 和 Android SDK 36，设置 `ANDROID_HOME` 后运行：
+1. **Minimal network boundary**: `INTERNET` is used **only** for read-only requests to GitHub Releases and public statutory holiday JSON files—never to upload location data, rules, or device information (`usesCleartextTraffic="false"`, `allowBackup="false"`).
+2. **No invasive permissions**: ShiftCue never requests `QUERY_ALL_PACKAGES`, Accessibility Services, or Overlay (`SYSTEM_ALERT_WINDOW`) permissions (enforced automatically by CI and merged-manifest unit tests; `REQUEST_INSTALL_PACKAGES` is used solely to pass an in-app-downloaded update APK to the system installer via `FileProvider`).
+3. **Zero hardcoded personal data**: This repository contains no personal addresses, coordinates, company names, or hardcoded bindings to any specific workplace app.
+
+---
+
+## OEM Battery and Auto-Start Guidance
+
+Some OEM Android skins (such as Honor MagicOS `iAware`, MIUI/HyperOS, ColorOS, OriginOS, etc.) block static system broadcasts (for example, boot recovery or `Alarms & reminders` permission restoration) when an app's background process has been stopped. For reliable reminders:
+
+1. In your device's **Battery optimization / App launch management** settings, allow ShiftCue **Unrestricted battery, Auto-start, and Background activity**.  
+   The green checkmark on the **Permission health** card only indicates that standard Android battery optimization is ignored for the app. OEM-specific auto-start and background activity toggles still need to be confirmed separately, and reminders can still be enabled even without battery optimization exemption.
+2. If you previously disabled and later re-enabled the **Alarms & reminders** (exact alarms) permission in system settings, **open ShiftCue's Home screen once** so it immediately reconciles and restores all arrival and off-duty alarms.
+
+---
+
+## Build and Release
+
+With JDK 17 and Android SDK 36 installed, set `ANDROID_HOME` (or configure an unversioned `local.properties`) and run:
 
 ```sh
 ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 ```
 
-Windows 使用 `./gradlew.bat`。默认版本为 `1.0.1`（2）。可用 `'-PshiftcueVersionName=1.0.2' '-PshiftcueVersionCode=3'` 覆盖版本。正式迭代时同步递增版本码。未提供签名配置时，R8 压缩后的 APK 位于 `app/build/outputs/apk/release/app-release-unsigned.apk`，仅供构建验证。启用本地签名需要通过环境变量同时提供 `SHIFTCUE_KEYSTORE_PATH`（仓外 JKS 绝对路径）、`SHIFTCUE_KEYSTORE_PASSWORD`、`SHIFTCUE_KEY_ALIAS` 和 `SHIFTCUE_KEY_PASSWORD`。勿把密钥或口令写入项目文件、命令行参数或日志。
+On Windows, use `./gradlew.bat`. The current default version is `1.0.1` (`2`). You can override it with `'-PshiftcueVersionName=1.1.0' '-PshiftcueVersionCode=3'` (keep quotes around full Gradle arguments in PowerShell so dots are not parsed as task separators), and increment `versionCode` for each official release. When no signing configuration is provided, the R8-minified APK is written to `app/build/outputs/apk/release/app-release-unsigned.apk` for build verification only. To enable local release signing, set all four environment variables together: `SHIFTCUE_KEYSTORE_PATH` (absolute path to a JKS keystore outside the repository), `SHIFTCUE_KEYSTORE_PASSWORD`, `SHIFTCUE_KEY_ALIAS`, and `SHIFTCUE_KEY_PASSWORD`. Never write keys or passwords into project files, command-line arguments, or logs.
 
-发布由 GitHub Actions 的 **Release APK** 工作流执行。推送形如 `v1.0.1` 的标签会构建该提交。手动运行时构建所选分支或标签，可指定目标发布标签，留空使用所选标签或工程默认版本。已有同名附件会被替换，已有 Git 标签不会移动。每次发布前需确认所选提交和版本号。
+Official releases are built by the GitHub Actions **Release APK** workflow. Pushing a tag such as `v1.0.1` builds that commit. Manual dispatch builds the selected branch or tag; you may specify a target release tag or leave it blank to use the selected tag or project default version. Existing release assets with the same filename are replaced, and existing Git tags are never moved. Always verify the selected commit and version before triggering a release.
 
-工作流复用隐私门禁，执行单测和 Lint，再从仓库签名 Secrets 在临时目录还原签名库。通过签名、证书、包名、版本和调试标志检查后，发布 `ShiftCue-<tag>.apk` 与相应的 `.sha256`。请仅使用受信任的发布提交，限制标签创建与仓库写入权限。
+The workflow reuses the privacy guard, runs unit tests and Lint, and restores the signing keystore into a temporary directory from repository Secrets. After verifying the signature, certificate, application ID, version, and non-debuggable flag, it publishes `ShiftCue-<tag>.apk` alongside its matching `.sha256` checksum. Only trigger releases from trusted commits and restrict tag creation and repository write permissions.
 
-**早期 Debug 包迁移**：正式包与调试包签名不同。请先通过诊断页导出配置并妥善保存，再卸载旧包、安装正式包、导入配置并重新授权。运行状态和日志不包含在配置备份内。
+**Migrating from early Debug builds**: Official release APKs use a different signing key than Debug builds. Export your configuration from the **Tools** screen and store it safely first, then uninstall the old build, install the official release APK, import your configuration, and re-grant permissions. Runtime state and diagnostic logs are not included in configuration backups.
 
-## 开源协议
+---
 
-基于 [MIT License](LICENSE) 开源。
+## License
+
+Released under the [MIT License](LICENSE).
