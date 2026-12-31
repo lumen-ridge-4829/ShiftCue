@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.location.LocationManager
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -20,11 +21,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w390dp-h850dp")
+@Config(sdk = [34], qualifiers = "ja-rJP-w390dp-h850dp")
 class PermissionHealthUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val app = RuntimeEnvironment.getApplication() as ShiftApplication
-    private val battery = "检查电池优化 / 后台运行（建议）"
 
     private fun returnFromSettings(change: () -> Unit) {
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
@@ -34,9 +34,12 @@ class PermissionHealthUiTest {
     }
 
     private fun openHealth() = with(rule) {
-        waitUntil(15000) { onAllNodesWithText("概览").fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("权限健康检查"))
+        awaitUiText(R.string.navigation_home)
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasUiText(R.string.home_health))
     }
+
+    private fun healthDescription(@StringRes label: Int): String =
+        rule.uiString(R.string.home_health_item_action, rule.uiString(label))
 
     @Test fun batteryAdviceRefreshesBothWaysAndNeverBlocksReminders(): Unit = with(rule) {
         val power = shadowOf(requireNotNull(app.getSystemService(PowerManager::class.java)))
@@ -49,33 +52,39 @@ class PermissionHealthUiTest {
         }
         openHealth()
         assertTrue(app.port.ready())
-        onNodeWithContentDescription(battery).performScrollTo().assert(hasText("去检查")).performClick()
+        val battery = onNodeWithContentDescription(healthDescription(R.string.home_health_battery))
+        battery.performScrollTo().assert(hasUiText(R.string.home_health_action_check)).performClick()
         assertEquals(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, shadowOf(activity).nextStartedActivity.action)
 
         returnFromSettings { power.setIgnoringBatteryOptimizations(app.packageName, true) }
-        waitUntil(5000) { onAllNodesWithText("已忽略系统电池优化", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("已忽略系统电池优化", substring = true).performScrollTo().assertIsDisplayed()
-            .assert(hasText("自启动", substring = true) and hasText("后台活动", substring = true))
-        onNodeWithContentDescription(battery).assert(hasText("查看")).assertHasClickAction()
+        val exempt = uiString(R.string.home_health_battery_exempt_caption)
+        waitUntil(5000) { onAllNodesWithText(exempt).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(exempt).performScrollTo().assertIsDisplayed()
+        battery.assert(hasUiText(R.string.home_health_action_review)).assertHasClickAction()
         assertTrue(app.port.ready())
 
         returnFromSettings { power.setIgnoringBatteryOptimizations(app.packageName, false) }
-        waitUntil(5000) { onAllNodes(hasContentDescription(battery) and hasText("去检查")).fetchSemanticsNodes().isNotEmpty() }
+        waitForHealthAction(R.string.home_health_battery, R.string.home_health_action_check)
         assertTrue(app.port.ready())
     }
 
-    private val background = "检查后台始终允许位置"
-
     private fun assertPathVisible() {
-        rule.onNodeWithText("权限 → 位置信息", substring = true).performScrollTo().assertIsDisplayed()
-            .assert(hasText("始终允许", substring = true))
+        rule.uiText(R.string.home_health_background_location_caption).performScrollTo().assertIsDisplayed()
     }
 
     private fun assertAppInfo() = with(rule) {
         val intent = shadowOf(activity).nextStartedActivity
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
         assertEquals("package:${app.packageName}", intent.dataString)
-        onNodeWithText("请在“权限 → 位置信息”中选择“始终允许”").assertExists()
+        uiText(R.string.background_hint).assertExists()
+    }
+
+    private fun backgroundCheck() =
+        rule.onNodeWithContentDescription(healthDescription(R.string.home_health_background_location))
+
+    private fun waitForHealthAction(@StringRes label: Int, @StringRes action: Int) = with(rule) {
+        val matcher = hasContentDescription(healthDescription(label)) and hasUiText(action)
+        waitUntil(5000) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun backgroundRequestIsSeparateAndFallsBackIfSystemStopsPrompting(): Unit = with(rule) {
@@ -84,9 +93,9 @@ class PermissionHealthUiTest {
             shadowOf(app).denyPermissions(ACCESS_BACKGROUND_LOCATION)
         }
         openHealth()
-        waitUntil(5000) { onAllNodes(hasContentDescription("检查精确位置") and hasText("查看")).fetchSemanticsNodes().isNotEmpty() }
+        waitForHealthAction(R.string.home_health_location, R.string.home_health_action_review)
         assertPathVisible()
-        onNodeWithContentDescription(background).performScrollTo().assert(hasText("去授权")).performClick()
+        backgroundCheck().performScrollTo().assert(hasUiText(R.string.home_health_action_authorize)).performClick()
         val request = requireNotNull(shadowOf(activity).lastRequestedPermission)
         assertArrayEquals(arrayOf(ACCESS_BACKGROUND_LOCATION), request.requestedPermissions)
         assertEquals("android.content.pm.action.REQUEST_PERMISSIONS", shadowOf(activity).nextStartedActivity.action)
@@ -105,9 +114,9 @@ class PermissionHealthUiTest {
             shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION)
         }
         openHealth()
-        waitUntil(5000) { onAllNodes(hasContentDescription(background) and hasText("查看")).fetchSemanticsNodes().isNotEmpty() }
+        waitForHealthAction(R.string.home_health_background_location, R.string.home_health_action_review)
         assertPathVisible()
-        onNodeWithContentDescription(background).performScrollTo().performClick()
+        backgroundCheck().performScrollTo().performClick()
         assertNull(shadowOf(activity).lastRequestedPermission)
         assertAppInfo()
     }
@@ -118,7 +127,7 @@ class PermissionHealthUiTest {
         }
         openHealth()
         assertPathVisible()
-        onNodeWithContentDescription(background).performScrollTo().assert(hasText("去设置")).performClick()
+        backgroundCheck().performScrollTo().assert(hasUiText(R.string.home_health_action_settings)).performClick()
         assertNull(shadowOf(activity).lastRequestedPermission)
         assertAppInfo()
     }

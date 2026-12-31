@@ -1,5 +1,6 @@
 package io.github.lumenridge.shiftcue.ui
 
+import io.github.lumenridge.shiftcue.data.DownloadError
 import io.github.lumenridge.shiftcue.data.DownloadFailure
 import io.github.lumenridge.shiftcue.domain.update.*
 import kotlinx.coroutines.*
@@ -57,13 +58,16 @@ class UpdateFlowTest {
 
     @Test fun invalidDownloadCannotRequestInstallation() = runBlocking {
         val flow = UpdateFlow(this, { UpdateResult.Available(release) }, { _, _ ->
-            throw DownloadFailure("校验失败")
+            throw DownloadFailure(DownloadError.CHECKSUM_MISMATCH)
         }, { fail("unexpected permission request"); true }, { assertNull(it) })
         flow.check()
         yield()
         flow.download()
         yield()
-        assertEquals(UpdateState.Failure("校验失败", release.htmlUrl), flow.state.value)
+        assertEquals(
+            UpdateState.Failure(UpdateError.Download(DownloadError.CHECKSUM_MISMATCH), release.htmlUrl),
+            flow.state.value,
+        )
     }
 
     @Test fun noAssetCannotStartTransfer() = runBlocking {

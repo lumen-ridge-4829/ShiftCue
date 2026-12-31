@@ -63,16 +63,16 @@ class TargetAppsTest {
     @Test
     fun missingAppShowsTheConfigurationHintAndReturnsHomeWithoutRecordingTheClick() {
         var homeOpened = false
-        var message: String? = null
+        var missingShown = false
         val opened = TargetApps.open(
             packageName = calendar.packageName,
             tryLaunch = { false },
             openHome = { homeOpened = true },
-            showMissing = { message = it },
+            showMissing = { missingShown = true },
         )
 
         assertFalse(opened)
         assertTrue(homeOpened)
-        assertEquals("未找到所选应用，请重新配置", message)
+        assertTrue(missingShown)
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -17,16 +16,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.domain.RuleProfile
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.DayException
@@ -39,9 +43,11 @@ import io.github.lumenridge.shiftcue.runtime.nextWindow
 import io.github.lumenridge.shiftcue.ui.theme.LocalExtendedColors
 import io.github.lumenridge.shiftcue.ui.theme.ShiftCueSpacing as Space
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -88,7 +94,7 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Space.cardStackGap)) {
                 if (dirty) {
-                    Banner("上次停用状态未完全写入，重启前将继续尝试补偿取消。", Tone.ERROR)
+                    Banner(stringResource(R.string.home_disable_pending), Tone.ERROR)
                 }
                 MasterCard(config, displayState, calendar, now, ready, onPlace) { checked ->
                     when {
@@ -116,28 +122,9 @@ fun HomeScreen(
             HealthCard(permissions, backgroundRequested, highlight, displayState.enabled && !ready, lastWarning, onPermission)
         }
         item {
-            SectionCard("快捷诊断与测试") {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                    verticalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    OutlinedButton(
-                        onClick = { onDiagnostics(false) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = Space.xs),
-                    ) {
-                        Text("实时定位诊断")
-                    }
-                    OutlinedButton(
-                        onClick = { onDiagnostics(true) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = Space.xs),
-                    ) {
-                        Text("测试提醒通知")
-                    }
-                }
-                Caption("诊断与测试不会触发正式提醒或开始下班计时。")
+            SectionCard(stringResource(R.string.home_quick_checks)) {
+                QuickCheckButtons(onDiagnostics)
+                Caption(stringResource(R.string.home_quick_checks_caption))
             }
         }
     }
@@ -145,21 +132,21 @@ fun HomeScreen(
     if (guide) {
         AlertDialog(
             onDismissRequest = { guide = false },
-            title = { Text("尚未配置地点") },
-            text = { Text("请先设置上班地点的坐标和触发半径，再开启自动提醒。") },
-            dismissButton = { TextButton(onClick = { guide = false }) { Text("取消") } },
+            title = { Text(stringResource(R.string.home_place_missing)) },
+            text = { Text(stringResource(R.string.home_place_guide)) },
+            dismissButton = { TextButton(onClick = { guide = false }) { Text(stringResource(R.string.home_cancel)) } },
             confirmButton = {
                 Button(onClick = {
                     guide = false
                     onPlace()
-                }) { Text("前往配置地点") }
+                }) { Text(stringResource(R.string.home_configure_place)) }
             },
         )
     }
     if (editingDay == today.toString() && canCorrect) {
         val start = state.start?.takeIf { it.day == today }?.at?.atZone(now.zone)
         TimeDialog(
-            title = "手动记录 / 修正今日到岗时间",
+            title = stringResource(R.string.home_correct_start),
             initial = (start ?: now).toLocalTime(),
             onDismiss = { editingDay = null },
             onConfirm = { selected ->
@@ -175,18 +162,61 @@ fun HomeScreen(
             val opened = today.atTime(selected).atZone(now.zone)
             val due = config.rules.due(opened)
             when {
-                opened.isAfter(now) -> Banner("到岗时间不能晚于当前时间。", Tone.ERROR)
+                opened.isAfter(now) -> Banner(stringResource(R.string.home_start_in_future), Tone.ERROR)
                 due.toLocalDate() != today -> Banner(
-                    "预计下班时刻为次日 ${due.format(hourMinute)}，确认后将取消旧闹钟，跨日不补发。",
+                    stringResource(R.string.home_preview_next_day, due.format(hourMinute)),
                     Tone.EXPIRED,
                 )
-                else -> Banner("预计下班 ${due.format(hourMinute)}。确认后将取消旧下班闹钟并按新时间重排。")
+                else -> Banner(stringResource(R.string.home_preview_due, due.format(hourMinute)))
             }
         }
     }
 }
 
-// 普通状态只在整分钟和回到前台时更新。逐秒刷新局限在可见的倒计时内。
+@Composable
+private fun stackHomeActions(): Boolean =
+    LocalWindowInfo.current.containerSize.width < with(LocalDensity.current) { 340.dp.roundToPx() } || LocalDensity.current.fontScale >= 1.3f
+
+@Composable
+private fun QuickCheckButtons(onDiagnostics: (Boolean) -> Unit) {
+    val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
+        OutlinedButton(
+            onClick = { onDiagnostics(false) },
+            modifier = buttonModifier,
+            contentPadding = PaddingValues(horizontal = Space.xs, vertical = Space.xxs),
+        ) {
+            Text(stringResource(R.string.home_location_check), textAlign = TextAlign.Center)
+        }
+        OutlinedButton(
+            onClick = { onDiagnostics(true) },
+            modifier = buttonModifier,
+            contentPadding = PaddingValues(horizontal = Space.xs, vertical = Space.xxs),
+        ) {
+            Text(stringResource(R.string.home_test_notifications), textAlign = TextAlign.Center)
+        }
+    }
+    if (stackHomeActions()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            buttons(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            buttons(Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun localizedDate(date: LocalDate): String {
+    val locale = Locale.forLanguageTag(stringResource(R.string.language_code))
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    return date.format(formatter)
+}
+
+// Refresh ordinary status on minute boundaries and resume. Only the visible countdown ticks every second.
 @Composable
 private fun currentTime(seconds: Boolean = false): ZonedDateTime {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -217,12 +247,15 @@ private fun MasterCard(
     val next = if (configured && state.enabled && ready) {
         nextWindow(now, config.rules, calendar, state)
     } else null
-    val title = when {
-        !configured -> "尚未配置地点"
-        paused -> "服务已暂停（权限受限）"
-        state.enabled -> "自动提醒已开启"
-        else -> "自动提醒已停用"
-    }
+    val title = stringResource(
+        when {
+            !configured -> R.string.home_place_missing
+            paused -> R.string.home_service_paused
+            state.enabled -> R.string.home_reminders_on
+            else -> R.string.home_reminders_off
+        },
+    )
+    val switchDescription = stringResource(R.string.home_master_switch)
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -252,39 +285,53 @@ private fun MasterCard(
                         )
                     },
                     modifier = Modifier.semantics {
-                        contentDescription = "自动提醒总开关"
+                        contentDescription = switchDescription
                         stateDescription = title
                     },
                 )
             }
             when {
                 !configured -> {
-                    StatusPill("待配置", Tone.EXPIRED)
-                    Button(onClick = onPlace, modifier = Modifier.fillMaxWidth()) { Text("前往配置上班地点") }
+                    StatusPill(stringResource(R.string.home_config_required), Tone.EXPIRED)
+                    Button(onClick = onPlace, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.home_configure_workplace))
+                    }
                 }
                 !ready -> {
-                    StatusPill(if (paused) "已暂停" else "待授权", Tone.ERROR)
-                    Text("请检查下方权限与系统定位开关。", style = MaterialTheme.typography.bodyMedium)
+                    StatusPill(
+                        stringResource(if (paused) R.string.home_paused else R.string.home_permissions_required),
+                        Tone.ERROR,
+                    )
+                    Text(stringResource(R.string.home_permission_guide), style = MaterialTheme.typography.bodyMedium)
                 }
-                !state.enabled -> StatusPill("未运行", Tone.EXPIRED)
+                !state.enabled -> StatusPill(stringResource(R.string.home_inactive), Tone.EXPIRED)
                 next == null -> {
-                    StatusPill("暂无排程", Tone.EXPIRED)
-                    Text("请在「日程」中检查工作日与离线日历覆盖年份。")
+                    StatusPill(stringResource(R.string.home_no_schedule), Tone.EXPIRED)
+                    Text(stringResource(R.string.home_schedule_guide))
                 }
                 next.isEqual(now) -> {
-                    StatusPill("监听窗进行中", Tone.SUCCESS)
-                    Text("今日 ${config.rules.windowEnd} 截止")
+                    StatusPill(stringResource(R.string.home_window_active), Tone.SUCCESS)
+                    Text(stringResource(R.string.home_window_ends, config.rules.windowEnd.format(hourMinute)))
                 }
                 else -> {
-                    StatusPill("等待启动", Tone.SUCCESS)
+                    StatusPill(stringResource(R.string.home_waiting), Tone.SUCCESS)
                     val date = next.toLocalDate()
                     val day = when (date) {
-                        now.toLocalDate() -> "今天"
-                        now.toLocalDate().plusDays(1) -> "明天"
-                        else -> date.toString()
+                        now.toLocalDate() -> stringResource(R.string.home_today)
+                        now.toLocalDate().plusDays(1) -> stringResource(R.string.home_tomorrow)
+                        else -> localizedDate(date)
                     }
-                    val kind = if (calendar.rules.exceptions[date] == DayException.ENABLE) "临时补班" else "工作日"
-                    Text("下次启动：$day ${next.format(hourMinute)}（$kind）", style = MaterialTheme.typography.bodyMedium)
+                    val kind = stringResource(
+                        if (calendar.rules.exceptions[date] == DayException.ENABLE) {
+                            R.string.home_extra_workday
+                        } else {
+                            R.string.home_workday
+                        },
+                    )
+                    Text(
+                        stringResource(R.string.home_next_start, day, next.format(hourMinute), kind),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
@@ -304,33 +351,54 @@ private fun ArrivalCard(
     val today = now.toLocalDate()
     val rules = config.rules
     val day = when (calendar.rules.exceptions[today]) {
-        DayException.SKIP -> "休息日 · 单日跳过"
-        DayException.ENABLE -> "工作日 · 临时补班"
+        DayException.SKIP -> stringResource(R.string.home_skip_day)
+        DayException.ENABLE -> stringResource(R.string.home_override_workday)
         null -> when (calendar.dayStatus(today)) {
-            DayStatus.WORKDAY -> "工作日"
-            DayStatus.DAY_OFF -> "休息日"
-            DayStatus.UNKNOWN_YEAR -> "日历未覆盖 ${today.year} 年，请在「日程」导入或切换模式"
+            DayStatus.WORKDAY -> stringResource(R.string.home_workday)
+            DayStatus.DAY_OFF -> stringResource(R.string.home_day_off)
+            DayStatus.UNKNOWN_YEAR -> stringResource(R.string.home_unknown_year, today.year)
         }
     }
-    SectionCard("今日上班状态") {
+    SectionCard(stringResource(R.string.home_arrival_status)) {
         if (delivery == null) {
-            StatusPill("未触发", Tone.EXPIRED)
+            StatusPill(stringResource(R.string.home_arrival_pending), Tone.EXPIRED)
         } else {
-            DeliveryBanner(delivery, now, "到岗")
+            DeliveryBanner(delivery, now, arrival = true)
         }
-        Text("今日 · $day", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.home_today_status, day), style = MaterialTheme.typography.bodyMedium)
         rules.exceptionNotes[today]?.takeIf { it.isNotBlank() }?.let { Caption(it) }
-        Caption("监听窗口 ${rules.windowStart}–${rules.windowEnd} · ${now.zone.id}（跟随系统）")
+        Caption(
+            stringResource(
+                R.string.home_window,
+                rules.windowStart.format(hourMinute),
+                rules.windowEnd.format(hourMinute),
+                now.zone.id,
+            ),
+        )
         if (config.targetAppPackage != null) {
             if (missingTarget) {
-                Banner("未找到所选应用，请重新配置。", Tone.ERROR) {
-                    TextButton(onClick = onLink) { Text("去重新配置") }
+                Banner(stringResource(R.string.home_target_missing), Tone.ERROR) {
+                    TextButton(onClick = onLink) { Text(stringResource(R.string.home_reconfigure_target)) }
                 }
             } else {
                 HorizontalDivider()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Box(Modifier.weight(1f)) { Caption("主页手动打开不计入下班计时") }
-                    FilledTonalButton(onClick = onOpen) { Text("打开目标应用") }
+                val note = stringResource(R.string.home_open_target_caption)
+                val open: @Composable (Modifier) -> Unit = { modifier ->
+                    FilledTonalButton(onClick = onOpen, modifier = modifier) {
+                        Text(stringResource(R.string.home_open_target), textAlign = TextAlign.Center)
+                    }
+                }
+                if (stackHomeActions()) {
+                    Caption(note)
+                    open(Modifier.fillMaxWidth())
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                        Box(Modifier.weight(1f)) { Caption(note) }
+                        open(Modifier)
+                    }
                 }
             }
         }
@@ -338,14 +406,23 @@ private fun ArrivalCard(
 }
 
 @Composable
-private fun DeliveryBanner(delivery: Delivery, now: ZonedDateTime, kind: String) {
+private fun DeliveryBanner(delivery: Delivery, now: ZonedDateTime, arrival: Boolean) {
     val time = delivery.at.atZone(now.zone).format(hourMinute)
     if (delivery.submitted) {
-        Banner("$time 已提交${kind}提醒", Tone.SUCCESS)
-        Caption("仅代表已向系统提交通知，不代表已听到。今日不会重复提醒。")
+        Banner(
+            stringResource(
+                if (arrival) R.string.home_arrival_submitted else R.string.home_departure_submitted,
+                time,
+            ),
+            Tone.SUCCESS,
+        )
+        Caption(stringResource(R.string.home_submission_caption))
     } else {
         Banner(
-            "$time 已预占，提交结果不确定。今日${kind}提醒已保存去重记录，系统通知提交异常。为防重复打扰，不会自动重发，请手动确认打卡。",
+            stringResource(
+                if (arrival) R.string.home_arrival_uncertain else R.string.home_departure_uncertain,
+                time,
+            ),
             Tone.WARNING,
         )
     }
@@ -362,18 +439,18 @@ private fun DepartureCard(
     val today = now.toLocalDate()
     val delivery = state.departure?.takeIf { it.day == today }
     val start = state.start
-    SectionCard("今日下班倒计时") {
+    SectionCard(stringResource(R.string.home_departure_countdown)) {
         when {
-            delivery != null -> DeliveryBanner(delivery, now, "下班")
-            !rules.offDutyEnabled -> Banner("下班提醒已关闭，可在「联动」中开启。", Tone.EXPIRED)
-            !state.enabled -> Banner("未开始计时。请先开启自动提醒。", Tone.EXPIRED)
+            delivery != null -> DeliveryBanner(delivery, now, arrival = false)
+            !rules.offDutyEnabled -> Banner(stringResource(R.string.home_departure_disabled), Tone.EXPIRED)
+            !state.enabled -> Banner(stringResource(R.string.home_timer_disabled), Tone.EXPIRED)
             start == null || start.day != today -> {
                 if (start != null && start.day == today.minusDays(1) && state.departure?.day != start.day) {
-                    Banner("昨日下班提醒已过期，跨日不补发。", Tone.EXPIRED)
+                    Banner(stringResource(R.string.home_yesterday_expired), Tone.EXPIRED)
                 }
-                StatusPill("未开始计时", Tone.EXPIRED)
+                StatusPill(stringResource(R.string.home_timer_pending), Tone.EXPIRED)
                 Text(
-                    "点击今日正式上班通知后自动开始计时，重复点击不会顺延。也可在下方手动补记。",
+                    stringResource(R.string.home_timer_guide),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -381,28 +458,48 @@ private fun DepartureCard(
                 val opened = start.at.atZone(now.zone)
                 val due = rules.due(opened)
                 if (due.toLocalDate() != today) {
-                    Banner("已过期（跨日不补发）。预计下班时刻 ${due.toLocalDate()} ${due.format(hourMinute)} 不在今日。", Tone.EXPIRED)
+                    Banner(
+                        stringResource(
+                            R.string.home_departure_next_day,
+                            localizedDate(due.toLocalDate()),
+                            due.format(hourMinute),
+                        ),
+                        Tone.EXPIRED,
+                    )
                 } else {
                     Countdown(due)
                     Caption(formula(rules, opened, due))
                 }
-                val source = if (start.manual) "手动修正" else "正式上班通知"
-                StatusPill("来自$source ${opened.format(hourMinute)}", Tone.INFO)
+                StatusPill(
+                    stringResource(
+                        if (start.manual) R.string.home_start_manual else R.string.home_start_notification,
+                        opened.format(hourMinute),
+                    ),
+                    Tone.INFO,
+                )
             }
         }
         if (canCorrect) {
             FilledTonalButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
-                Text("手动记录 / 修正今日到岗时间")
+                Text(stringResource(R.string.home_correct_start), textAlign = TextAlign.Center)
             }
         }
     }
 }
 
+@Composable
 private fun formula(rules: RuleProfile, opened: ZonedDateTime, due: ZonedDateTime): String {
     val minutes = rules.workDurationMinutes
-    val elapsed = "${opened.format(hourMinute)} + ${minutes / 60}h${minutes % 60}m"
-    val rule = if (rules.useEarliestFloor) "max($elapsed, ${rules.earliestOffDutyTime})" else elapsed
-    return "$rule = ${due.format(hourMinute)}"
+    val start = opened.format(hourMinute)
+    val end = due.format(hourMinute)
+    return if (rules.useEarliestFloor) {
+        stringResource(
+            R.string.home_formula_floor, start, minutes / 60, minutes % 60,
+            rules.earliestOffDutyTime.format(hourMinute), end,
+        )
+    } else {
+        stringResource(R.string.home_formula, start, minutes / 60, minutes % 60, end)
+    }
 }
 
 @Composable
@@ -410,13 +507,19 @@ private fun Countdown(due: ZonedDateTime) {
     val now = currentTime(seconds = true)
     val remaining = Duration.between(now, due)
     if (!due.isAfter(now)) {
-        Banner("已到预计下班时刻 ${due.format(hourMinute)}，尚无提醒提交记录。")
+        Banner(stringResource(R.string.home_due_no_record, due.format(hourMinute)))
         return
     }
     val seconds = remaining.seconds + if (remaining.nano == 0) 0 else 1
-    val h = seconds / 3600
-    val m = seconds / 60 % 60
-    val s = seconds % 60
+    val h = (seconds / 3600).toInt()
+    val m = (seconds / 60 % 60).toInt()
+    val s = (seconds % 60).toInt()
+    val remainingDescription = stringResource(
+        R.string.home_countdown_description,
+        pluralStringResource(R.plurals.home_countdown_hours, h, h),
+        pluralStringResource(R.plurals.home_countdown_minutes, m, m),
+        pluralStringResource(R.plurals.home_countdown_seconds, s, s),
+    )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val display = MaterialTheme.typography.displaySmall
         val fontSize = with(LocalDensity.current) {
@@ -432,10 +535,10 @@ private fun Countdown(due: ZonedDateTime) {
                 String.format(Locale.ROOT, "%02d:%02d:%02d", h, m, s),
                 style = display.copy(fontSize = fontSize),
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = "距下班还有${h}小时${m}分${s}秒" },
+                modifier = Modifier.clearAndSetSemantics { contentDescription = remainingDescription },
             )
             Column {
-                Caption("预计下班")
+                Caption(stringResource(R.string.home_departure_expected))
                 Text(due.format(hourMinute), style = MaterialTheme.typography.headlineMedium)
             }
         }
@@ -443,11 +546,11 @@ private fun Countdown(due: ZonedDateTime) {
 }
 
 private val checks = listOf(
-    "精确位置" to "监听窗内测距，或主动获取当前位置。",
-    "后台始终允许位置" to "锁屏或后台监听需要此权限。可在“权限 → 位置信息 → 始终允许”中管理。",
-    "通知与提醒渠道" to "允许应用发送通知，并开启上班和下班提醒渠道。",
-    "精确闹钟" to "在系统设置中重新允许“闹钟和提醒”后，请返回本应用一次，立即恢复闹钟。部分机型未开启自启动时会拦截后台广播。",
-    "系统定位开关" to "开启设备定位后才能获取位置。",
+    R.string.home_health_location to R.string.home_health_location_caption,
+    R.string.home_health_background_location to R.string.home_health_background_location_caption,
+    R.string.home_health_notifications to R.string.home_health_notifications_caption,
+    R.string.home_health_alarm to R.string.home_health_alarm_caption,
+    R.string.home_health_device_location to R.string.home_health_device_location_caption,
 )
 
 @Composable
@@ -467,34 +570,40 @@ private fun HealthCard(
         Modifier.border(2.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.large)
     } else Modifier
     Box(border) {
-        SectionCard("权限健康检查") {
+        SectionCard(stringResource(R.string.home_health)) {
             if (paused) {
-                val log = lastWarning?.let { "\n最近日志：$it" }.orEmpty()
-                Banner("权限受限或系统定位已关闭，监听已暂停。请检查以下设置。$log", Tone.ERROR)
+                val message = if (lastWarning == null) {
+                    stringResource(R.string.home_health_paused)
+                } else {
+                    stringResource(R.string.home_health_paused_with_log, lastWarning)
+                }
+                Banner(message, Tone.ERROR)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 verticalArrangement = Arrangement.spacedBy(Space.xxs),
             ) {
-                if (missing == 0) StatusPill("4/4 权限已就绪", Tone.SUCCESS)
-                else StatusPill("缺 $missing 项权限", Tone.ERROR)
-                if (locationOff) StatusPill("系统定位已关闭", Tone.ERROR)
+                if (missing == 0) {
+                    StatusPill(stringResource(R.string.home_health_all_ready), Tone.SUCCESS)
+                } else {
+                    StatusPill(pluralStringResource(R.plurals.home_health_missing, missing, missing), Tone.ERROR)
+                }
+                if (locationOff) StatusPill(stringResource(R.string.home_health_location_off), Tone.ERROR)
             }
             checks.forEachIndexed { index, (name, purpose) ->
                 val action = permissions.action(index, backgroundRequested)
-                CheckRow(name, purpose, action) { onPermission(index) }
+                CheckRow(stringResource(name), stringResource(purpose), action) { onPermission(index) }
                 if (index == 2 && notifications?.appEnabled == true) {
                     ChannelAdvice(notifications.arrival)
                     ChannelAdvice(notifications.departure)
                 }
             }
             CheckRow(
-                "电池优化 / 后台运行（建议）",
-                if (permissions.batteryExempt) {
-                    "已忽略系统电池优化。如为国产 ROM，请另行确认“应用启动管理”中的自启动与后台活动已开启。"
-                } else {
-                    "请在系统“电池优化 / 应用启动管理”中将本应用设为“无限制”，允许自启动与后台活动，减少开机或权限恢复广播被拦截的情况。"
-                },
+                stringResource(R.string.home_health_battery),
+                stringResource(
+                    if (permissions.batteryExempt) R.string.home_health_battery_exempt_caption
+                    else R.string.home_health_battery_caption,
+                ),
                 action = permissions.action(5),
             ) { onPermission(5) }
         }
@@ -508,18 +617,19 @@ private fun CheckRow(name: String, purpose: String, action: HealthAction, onClic
     val ready = action == HealthAction.REVIEW
     val advisory = action == HealthAction.CHECK
     val missing = !ready && !advisory
-    val status = when {
-        ready -> "已就绪"
-        advisory -> "可选建议"
-        else -> "未就绪"
-    }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (missing) colors.errorContainer else colors.surfaceContainerLow,
-    ) {
+    val status = stringResource(
+        when {
+            ready -> R.string.home_health_ready
+            advisory -> R.string.home_health_advice
+            else -> R.string.home_health_not_ready
+        },
+    )
+    val description = stringResource(R.string.home_health_item_action, name)
+    val label = stringResource(action.label)
+    val explanation: @Composable (Modifier) -> Unit = { modifier ->
         Row(
-            modifier = Modifier.fillMaxWidth().padding(Space.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Icon(
@@ -537,25 +647,55 @@ private fun CheckRow(name: String, purpose: String, action: HealthAction, onClic
                 modifier = Modifier.size(20.dp),
             )
             Column(
-                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = status },
+                modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = status },
                 verticalArrangement = Arrangement.spacedBy(Space.xxs),
             ) {
-                Text(if (missing) "$name · 未就绪" else name, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (missing) stringResource(R.string.home_health_item_missing, name) else name,
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Text(purpose, style = MaterialTheme.typography.bodySmall)
             }
-            val button = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "检查$name" }
-            val padding = PaddingValues(horizontal = Space.xs)
-            if (ready) {
-                TextButton(
-                    onClick = onClick,
-                    modifier = button,
-                    contentPadding = padding,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                ) { Text(action.label) }
-            } else {
-                FilledTonalButton(onClick = onClick, modifier = button, contentPadding = padding) {
-                    Text(action.label)
-                }
+        }
+    }
+    val button: @Composable (Modifier) -> Unit = { modifier ->
+        val accessible = modifier.heightIn(min = 48.dp).semantics { contentDescription = description }
+        val padding = PaddingValues(horizontal = Space.xs)
+        if (ready) {
+            TextButton(
+                onClick = onClick,
+                modifier = accessible,
+                contentPadding = padding,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+            ) { Text(label, textAlign = TextAlign.Center) }
+        } else {
+            FilledTonalButton(onClick = onClick, modifier = accessible, contentPadding = padding) {
+                Text(label, textAlign = TextAlign.Center)
+            }
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (missing) colors.errorContainer else colors.surfaceContainerLow,
+    ) {
+        if (stackHomeActions()) {
+            Column(
+                modifier = Modifier.padding(Space.xs),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(Space.xxs),
+            ) {
+                explanation(Modifier.fillMaxWidth())
+                button(Modifier)
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                explanation(Modifier.weight(1f))
+                button(Modifier)
             }
         }
     }
@@ -575,7 +715,7 @@ private fun StatusPill(label: String, tone: Tone) {
     Surface(
         color = background,
         contentColor = foreground,
-        shape = RoundedCornerShape(50),
+        shape = MaterialTheme.shapes.medium,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xxs),

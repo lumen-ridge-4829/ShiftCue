@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_category_location">位置情報</string>
+    <string name="logs_category_schedule">スケジュール</string>
+    <string name="logs_category_error">エラー</string>
+    <string name="logs_category_other">その他</string>
+    <string name="logs_stamp">M月d日 HH:mm:ss</string>
+    <string name="logs_line">%1$s %2$s · %3$s</string>
+    <string name="logs_checking_window">到着確認の時間帯を確認中</string>
+    <string name="logs_arrival_submitted">出勤リマインダーを送信しました</string>
+    <string name="logs_departure_submitted">退勤リマインダーを送信しました</string>
+    <string name="logs_disabled">到着確認を停止し、リマインダーをキャンセルしました</string>
+    <string name="logs_rescheduled">現在のタイムゾーンに合わせて予定を更新しました</string>
+    <string name="logs_start_corrected">今日の勤務開始時刻を修正しました</string>
+    <string name="logs_arrival_clicked">出勤リマインダーを初めてタップしました</string>
+    <string name="logs_departure_expired">日付が変わったため、退勤リマインダーを見送りました</string>
+    <string name="logs_stop_pending">リマインダーの停止処理が完了しなかったため、再試行します</string>
+    <string name="logs_monitor_paused">権限が不足しているか位置情報がオフのため、到着確認を一時停止しました</string>
+    <string name="logs_permission_revoked">位置情報または通知の権限がないため、到着確認を一時停止しました</string>
+    <string name="logs_delivery_uncertain">通知を記録しましたが、送信結果は不明です。自動では再送しません</string>
+    <string name="logs_system_task_failed">システム処理が完了しませんでした。アプリで権限とリマインダーの状態を確認してください</string>
+    <string name="logs_service_start_failed">位置情報のフォアグラウンドサービスを開始できません。権限を確認してください</string>
+    <string name="logs_monitor_failed">エラーのため、位置情報の取得を停止しました</string>
+    <string name="logs_precise_required">正確な位置情報の使用を許可してください</string>
+    <string name="logs_location_unsupported">この端末は位置情報に対応していません</string>
+    <string name="logs_location_disabled">端末の位置情報をオンにしてください</string>
+    <string name="logs_provider_disabled">端末の位置情報または測位機能がオフになりました</string>
+    <string name="logs_no_provider">GPS とネットワークのどちらでも位置情報を取得できません</string>
+    <string name="logs_location_revoked">位置情報へのアクセスが無効になりました。もう一度許可してください</string>
+    <string name="logs_provider_gps">GPS</string>
+    <string name="logs_provider_network">ネットワーク</string>
+    <string name="logs_probe_mock">%1$s の疑似位置情報を除外しました</string>
+    <string name="logs_probe_invalid_time">%1$s の測位時刻が無効です</string>
+    <string name="logs_probe_invalid_data">%1$s の位置情報が無効です</string>
+    <string name="logs_probe_stale">%1$s の測位から 60 秒を超えています</string>
+    <string name="logs_probe_cached">保存済みの位置情報を除外しました。新しい測位結果をお待ちください</string>
+    <string name="logs_probe_mock_warning">%1$s の疑似位置情報を除外しました。\n実際の到着は判定できません。</string>
+    <string name="logs_probe_stale_warning">%1$s で測位してから 60 秒を超えたため除外しました。\n現在地を確認できません。</string>
+    <string name="logs_probe_invalid_warning">%1$s（除外しました）</string>
+    <string name="logs_probe_timeout_reason">位置情報の取得がタイムアウトしました。%1$s</string>
+    <string name="logs_probe_timeout">20 秒以内に新しい位置情報を取得できませんでした。開けた場所で再試行してください</string>
+    <string name="logs_probe_unavailable">現在、位置情報を取得できません。端末の設定を確認してから再試行してください</string>
+</resources>

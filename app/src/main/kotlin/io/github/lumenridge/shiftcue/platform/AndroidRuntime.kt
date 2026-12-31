@@ -16,6 +16,11 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
 open class ShiftApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        AppLanguages.initialize(this)
+    }
+
     val port by lazy { AndroidRuntime(this) }
     open val runtime by lazy { ShiftRuntime(port) }
 }
@@ -37,7 +42,7 @@ class AndroidRuntime(private val app: Application) : RuntimePort {
         val rules = config().rules.calendar
         return WorkCalendar(rules, calendars.catalog.first()[rules.region]?.pack)
     }
-    override suspend fun log(message: String) = runs.log(message)
+    override suspend fun log(event: LogEvent) = runs.log(event)
     override fun dirty() = stopping || pending.getBoolean("stop", false)
     override fun markDirty(value: Boolean) {
         if (value) stopping = true
@@ -88,9 +93,10 @@ private fun BroadcastReceiver.dispatch(context: Context, block: suspend (ShiftRu
     val runtime = context.shiftRuntime
     CoroutineScope(Dispatchers.IO).launch {
         try {
+            AppLanguages.awaitReady()
             block(runtime)
         } catch (_: Exception) {
-            runtime.log("异常 · 系统任务未完成，请打开应用检查权限与提醒状态")
+            runtime.log(LogEvent.SYSTEM_TASK_FAILED)
         } finally {
             result.finish()
         }

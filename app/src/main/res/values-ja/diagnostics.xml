@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_location_title">リアルタイム測位診断</string>
+    <string name="diagnostics_location_detail">現在地を一度だけ確認します。出勤の通知済み記録や退勤までの計測には影響しません。</string>
+    <string name="diagnostics_place_missing">勤務地までの距離を確認するには、勤務地を設定してください。</string>
+    <string name="diagnostics_configure_place">勤務地を設定</string>
+    <string name="diagnostics_permission_missing">診断を始めるには、正確な位置情報へのアクセスを許可してください。</string>
+    <string name="diagnostics_grant_permission">正確な位置情報を許可</string>
+    <string name="diagnostics_location_disabled">端末の位置情報をオンにしてから、もう一度お試しください。</string>
+    <string name="diagnostics_enable_location">位置情報をオンにする</string>
+    <string name="diagnostics_cancel_probe">診断をキャンセル</string>
+    <string name="diagnostics_start_probe">位置情報の診断を開始（最大%1$d秒）</string>
+    <string name="diagnostics_probe_sampling">新しい位置情報を取得中…（%1$s／%2$s）</string>
+    <string name="diagnostics_probe_elapsed">%1$02d/%2$d秒・残り%3$d秒</string>
+    <string name="diagnostics_probe_metrics">%1$s・取得から%2$s秒\n勤務地まで %3$s m・精度 ±%4$s m</string>
+    <string name="diagnostics_probe_cached">キャッシュされた位置情報（判定対象外）\n%1$s\n今回の診断より前に取得したため、到着判定には使えません。</string>
+    <string name="diagnostics_probe_cached_timeout">キャッシュされた位置情報（判定対象外）\n%1$s\n今回の診断より前に取得したため、到着判定には使えません。%2$d秒以内に新しい位置情報を取得できませんでした。</string>
+    <string name="diagnostics_probe_no_distance">新しい位置情報・%1$s\n勤務地までの距離を計算できませんでした。</string>
+    <string name="diagnostics_probe_conservative">精度を加味した判定：%1$s + %2$s ≈ %3$s m %4$s %5$d m</string>
+    <string name="diagnostics_probe_distance">距離 %1$s m %2$s %3$d m</string>
+    <string name="diagnostics_probe_inaccurate">測位誤差が上限の %1$d m を超えているため、到着条件を満たしていません。</string>
+    <string name="diagnostics_probe_outside">到着判定の範囲外です</string>
+    <string name="diagnostics_probe_inside">到着条件を満たしています</string>
+    <string name="diagnostics_probe_live_result">新しい位置情報・%1$s\n%2$s\n%3$s</string>
+
+    <string name="diagnostics_notifications_title">通知と通知音のテスト</string>
+    <string name="diagnostics_notifications_detail">テスト通知で通知音、バナー、タップ時の動作を確認できます。出勤の通知済み記録や退勤までの計測には影響しません。</string>
+    <string name="diagnostics_test_arrival">テスト出勤通知</string>
+    <string name="diagnostics_test_departure">テスト退勤通知</string>
+    <string name="diagnostics_channel_settings">カテゴリ設定</string>
+    <string name="diagnostics_channel_sound">通知音と表示</string>
+    <string name="diagnostics_open_channel">「%1$s」の%2$sを開く</string>
+    <string name="diagnostics_monitor_detail">到着を確認中に表示するサイレント通知</string>
+    <string name="diagnostics_channel_detail">バナー、通知音、バイブレーションを個別に設定できます。</string>
+    <string name="diagnostics_settings_unavailable">設定画面を開けませんでした。端末の設定から変更してください。</string>
+
+    <string name="diagnostics_config_title">設定のエクスポートとインポート</string>
+    <string name="diagnostics_config_detail">端末のファイル選択画面から読み込み・保存します。ストレージ権限やインターネット接続は不要です。</string>
+    <string name="diagnostics_config_export_warning">エクスポートしたファイルには勤務地の座標、連携アプリのパッケージ名、カスタムカレンダーのURLが含まれます。取り扱いにご注意ください。</string>
+    <string name="diagnostics_config_old_version_warning">%1$d文字を超えるメモを含む設定はバージョン1.0.1でインポートできません。このバージョンではメモを省略せずにエクスポートします。</string>
+    <string name="diagnostics_export_config">設定をエクスポート (JSON)</string>
+    <string name="diagnostics_import_config">設定をインポート (JSON)</string>
+    <string name="diagnostics_import_calendar">オフラインカレンダーをインポート（JSON／TXT）</string>
+
+    <string name="diagnostics_logs_title">端末内の診断ログ</string>
+    <plurals name="diagnostics_logs_count">
+        <item quantity="other">全%1$d件</item>
+    </plurals>
+    <string name="diagnostics_logs_all">すべて</string>
+    <string name="diagnostics_logs_clear">ログを消去</string>
+    <string name="diagnostics_logs_empty">診断ログはまだありません</string>
+    <string name="diagnostics_logs_filter_empty">このカテゴリのログはありません</string>
+    <string name="diagnostics_logs_clear_title">端末内の診断ログをすべて消去しますか？</string>
+    <string name="diagnostics_logs_clear_detail">診断ログだけを消去します。今日の出勤の通知済み記録や退勤までの計測には影響しません。</string>
+    <string name="diagnostics_logs_clear_confirm">消去する</string>
+    <string name="diagnostics_dismiss">キャンセル</string>
+</resources>

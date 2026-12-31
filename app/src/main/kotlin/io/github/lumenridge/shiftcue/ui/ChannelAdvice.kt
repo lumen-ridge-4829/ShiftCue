@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.platform.ReminderChannel
 import io.github.lumenridge.shiftcue.platform.ReminderNotifications
 
@@ -24,17 +26,23 @@ internal fun Context.openChannelSettings(id: String) = openSettings(
 internal fun ChannelAdvice(channel: ReminderChannel) {
     if (channel.enabled && !channel.suggestAdjustment) return
     val context = LocalContext.current
-    val name = if (channel.id == ReminderNotifications.ARRIVAL) "上班" else "下班"
+    val arrival = channel.id == ReminderNotifications.ARRIVAL
+    val name = stringResource(if (arrival) R.string.home_channel_arrival else R.string.home_channel_departure)
     val detail = when {
-        !channel.enabled -> "渠道已关闭，请开启后再发送提醒。"
-        channel.importance <= NotificationManager.IMPORTANCE_LOW -> "当前级别较低，可能静音且不显示横幅。"
-        channel.importance == NotificationManager.IMPORTANCE_DEFAULT -> "当前为普通级别，可能不显示悬浮横幅。"
-        else -> "当前未设置铃声。"
+        !channel.enabled -> R.string.home_channel_disabled
+        channel.importance <= NotificationManager.IMPORTANCE_LOW -> R.string.home_channel_low
+        channel.importance == NotificationManager.IMPORTANCE_DEFAULT -> R.string.home_channel_default
+        else -> R.string.home_channel_silent
     }
-    val tip = if (channel.enabled) "仍可提醒，建议检查横幅与铃声。" else ""
-    Banner("${name}提醒 · $detail$tip", if (channel.enabled) Tone.WARNING else Tone.ERROR) {
+    val action = when {
+        channel.enabled && arrival -> R.string.home_channel_adjust_arrival
+        channel.enabled -> R.string.home_channel_adjust_departure
+        arrival -> R.string.home_channel_enable_arrival
+        else -> R.string.home_channel_enable_departure
+    }
+    Banner(stringResource(detail, name), if (channel.enabled) Tone.WARNING else Tone.ERROR) {
         TextButton(onClick = { context.openChannelSettings(channel.id) }) {
-            Text(if (channel.enabled) "去调整${name}渠道" else "去开启${name}渠道")
+            Text(stringResource(action))
         }
     }
 }

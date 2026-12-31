@@ -39,11 +39,17 @@ class ApkDownloaderTest {
     }
 
     @Test fun checksumMismatchMissingEntryAndExcessDataAllFailClosed() {
-        for (sums in listOf("0".repeat(64), "$hash  other.apk", "invalid", hash + " ".repeat(1_048_576))) {
+        for ((sums, reason) in listOf(
+            "0".repeat(64) to DownloadError.CHECKSUM_MISMATCH,
+            "$hash  other.apk" to DownloadError.CHECKSUM_MISSING,
+            "invalid" to DownloadError.CHECKSUM_MISSING,
+            (hash + " ".repeat(1_048_576)) to DownloadError.CHECKSUM_TOO_LARGE,
+        )) {
             val downloader = withSums(sums)
-            assertThrows(DownloadFailure::class.java) {
+            val failure = assertThrows(DownloadFailure::class.java) {
                 runBlocking { downloader.download(release.copy(checksum = checksum)) { _, _ -> } }
             }
+            assertEquals(reason, failure.reason)
             assertTrue(cache.root.walk().none { it.isFile })
         }
     }
@@ -51,9 +57,10 @@ class ApkDownloaderTest {
     @Test fun truncatedChecksumCannotBeUsedEvenWithACompleteDigest() {
         val downloader = withSums(hash)
         val checked = release.copy(checksum = checksum.copy(size = 120))
-        assertThrows(DownloadFailure::class.java) {
+        val failure = assertThrows(DownloadFailure::class.java) {
             runBlocking { downloader.download(checked) { _, _ -> } }
         }
+        assertEquals(DownloadError.FILE_INCOMPLETE, failure.reason)
         assertTrue(cache.root.walk().none { it.isFile })
     }
 
@@ -61,9 +68,10 @@ class ApkDownloaderTest {
         val downloader = ApkDownloader(cache.root) { _, consume ->
             consume(byteArrayOf(0xC0.toByte()).inputStream())
         }
-        assertThrows(DownloadFailure::class.java) {
+        val failure = assertThrows(DownloadFailure::class.java) {
             runBlocking { downloader.download(release.copy(checksum = checksum)) { _, _ -> } }
         }
+        assertEquals(DownloadError.CHECKSUM_UNREADABLE, failure.reason)
         assertTrue(cache.root.walk().none { it.isFile })
     }
 
@@ -99,11 +107,16 @@ class ApkDownloaderTest {
     }
 
     @Test fun rejectsTruncationOverflowAndEmptyUnknownSizeWithoutLeavingFiles() {
-        for ((size, content) in listOf(3L to "ab", 3L to "abcd", 0L to "")) {
+        for ((size, content, reason) in listOf(
+            Triple(3L, "ab", DownloadError.FILE_INCOMPLETE),
+            Triple(3L, "abcd", DownloadError.FILE_TOO_LARGE),
+            Triple(0L, "", DownloadError.FILE_INCOMPLETE),
+        )) {
             val downloader = ApkDownloader(cache.root) { _, consume -> consume(content.byteInputStream()) }
-            assertThrows(DownloadFailure::class.java) {
+            val failure = assertThrows(DownloadFailure::class.java) {
                 runBlocking { downloader.download(release.copy(apk = apk.copy(size = size))) { _, _ -> } }
             }
+            assertEquals(reason, failure.reason)
             assertTrue(cache.root.walk().none { it.isFile })
         }
     }

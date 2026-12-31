@@ -1,6 +1,8 @@
 package io.github.lumenridge.shiftcue.data
 
 import io.github.lumenridge.shiftcue.domain.calendar.*
+import io.github.lumenridge.shiftcue.domain.update.ReleasePageError
+import io.github.lumenridge.shiftcue.domain.update.UpdateCheckError
 import io.github.lumenridge.shiftcue.domain.update.UpdateResult
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -49,8 +51,7 @@ class PublicHttpsTest {
             assertEquals("v1.1.0", release.tag)
             assertEquals("$releases/tag/v1.1.0", release.htmlUrl)
             assertTrue(release.fromReleasePage)
-            assertTrue("免 API 限流通道" in release.body)
-            assertTrue("完整更新说明" in release.body)
+            assertTrue(release.body.isEmpty())
             assertEquals(apk, release.apk?.url)
             assertEquals("$apk.sha256", release.checksum?.url)
             assertEquals(listOf("GET", "GET", "HEAD", "HEAD"), calls.map { it.requestMethod })
@@ -102,7 +103,7 @@ class PublicHttpsTest {
             "$releases/tag/v1.1.0".replace("github.com", "github.com:8443"),
             "$releases/tag/v1.1.0".replace("github.com", "github.com.example.org"),
             "$releases/tag/v1.1.0".replace("ShiftCue", "Shift%43ue"),
-            "$releases/tag/invalid", "$releases/tag/v1.1.0?query", "$releases/tag/v1.1.0/other",
+            "$releases/tag/v1.1.0?query",
             "https://github.com/example/other/releases/tag/v1.1.0", "not a url")) {
             val client = PublicReader { url ->
                 if (url.host == "api.github.com") Stub(url, 429, null)
@@ -111,14 +112,35 @@ class PublicHttpsTest {
                     Stub(url, 302, target)
                 }
             }
-            val result = client.checkUpdate("1.0.0") as UpdateResult.Failure
-            assertTrue("429" in result.message)
-            assertTrue("发布页" in result.message)
+            assertEquals(
+                target,
+                UpdateResult.Failure(UpdateCheckError.Http(429), ReleasePageError.InvalidRedirect),
+                client.checkUpdate("1.0.0"),
+            )
+        }
+    }
+
+    @Test fun aMatchingReleasePageMustStillContainAValidVersion() = runBlocking {
+        for (tag in listOf("invalid", "v1.1.0/other")) {
+            val client = PublicReader { url ->
+                if (url.host == "api.github.com") Stub(url, 429, null)
+                else {
+                    assertEquals("$releases/latest", url.toString())
+                    Stub(url, 302, "$releases/tag/$tag")
+                }
+            }
+            assertEquals(
+                UpdateResult.Failure(UpdateCheckError.Http(429), ReleasePageError.InvalidVersion),
+                client.checkUpdate("1.0.0"),
+            )
         }
     }
 
     @Test fun bothFailuresExplainTheApiAndReleasePageProblems() = runBlocking {
-        for ((code, reason) in listOf(503 to "503", 200 to "重定向", null to "超时")) {
+        for ((code, reason) in listOf(
+            503 to ReleasePageError.Http(503), 200 to ReleasePageError.MissingRedirect,
+            null to ReleasePageError.Timeout,
+        )) {
             val client = PublicReader { url ->
                 if (url.host == "api.github.com") Stub(url, 403, null)
                 else {
@@ -127,9 +149,7 @@ class PublicHttpsTest {
                     Stub(url, code, null)
                 }
             }
-            val result = client.checkUpdate("1.0.0") as UpdateResult.Failure
-            assertTrue("403" in result.message)
-            assertTrue("发布页" in result.message && reason in result.message)
+            assertEquals(UpdateResult.Failure(UpdateCheckError.Http(403), reason), client.checkUpdate("1.0.0"))
         }
     }
 
@@ -146,8 +166,8 @@ class PublicHttpsTest {
             }
             val release = (client.checkUpdate("1.0.0") as UpdateResult.Available).release
             assertEquals("$releases/tag/v1.1.0", release.htmlUrl)
-            assertTrue("免 API 限流通道" in release.body)
-            assertFalse("应用内下载" in release.body)
+            assertTrue(release.fromReleasePage)
+            assertTrue(release.body.isEmpty())
             assertNull(release.apk)
             assertNull(release.checksum)
         }

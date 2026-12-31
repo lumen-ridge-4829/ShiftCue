@@ -48,6 +48,11 @@ fun parseCoordinates(input: String): Pair<Double, Double>? {
     return if (validCoordinates(lat, lon)) lat to lon else null
 }
 
+const val MAX_EXCEPTION_NOTE_LENGTH = 50
+
+internal val String.exceptionNoteLength: Int
+    get() = codePointCount(0, length)
+
 data class RuleProfile(
     val calendar: CalendarRules = CalendarRules(),
     val windowStart: LocalTime = LocalTime.of(9, 0),
@@ -59,7 +64,9 @@ data class RuleProfile(
     val exceptionNotes: Map<LocalDate, String> = emptyMap(),
 ) {
     init {
-        require(exceptionNotes.all { (date, note) -> date in calendar.exceptions && note.length <= 20 })
+        require(exceptionNotes.all { (date, note) ->
+            date in calendar.exceptions && note.exceptionNoteLength <= MAX_EXCEPTION_NOTE_LENGTH
+        })
         require(listOf(windowStart, windowEnd, earliestOffDutyTime).all { it.second == 0 && it.nano == 0 })
         require(windowEnd.toSecondOfDay() - windowStart.toSecondOfDay() >= 300)
         require(workDurationMinutes in 0..960)

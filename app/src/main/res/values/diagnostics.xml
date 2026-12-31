@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_location_title">Live location check</string>
+    <string name="diagnostics_location_detail">Run a one-time location check. Your arrival reminder history and clock-out timer stay intact.</string>
+    <string name="diagnostics_place_missing">Set a work location to measure the distance to it.</string>
+    <string name="diagnostics_configure_place">Set work location</string>
+    <string name="diagnostics_permission_missing">Allow precise location before running the check.</string>
+    <string name="diagnostics_grant_permission">Allow precise location</string>
+    <string name="diagnostics_location_disabled">Turn on your device’s location and try again.</string>
+    <string name="diagnostics_enable_location">Turn on location</string>
+    <string name="diagnostics_cancel_probe">Cancel check</string>
+    <string name="diagnostics_start_probe">Start location check (up to %1$d s)</string>
+    <string name="diagnostics_probe_sampling">Getting a fresh location… %1$s / %2$s</string>
+    <string name="diagnostics_probe_elapsed">%1$02d/%2$d s · %3$d s remaining</string>
+    <string name="diagnostics_probe_metrics">%1$s · Age %2$s s\nDistance %3$s m · Accuracy ±%4$s m</string>
+    <string name="diagnostics_probe_cached">Cached location (rejected)\n%1$s\nThis fix is from before the current check and cannot confirm arrival.</string>
+    <string name="diagnostics_probe_cached_timeout">Cached location (rejected)\n%1$s\nThis fix is from before the current check and cannot confirm arrival. No fresh location within %2$d seconds.</string>
+    <string name="diagnostics_probe_no_distance">Fresh location · %1$s\nCouldn’t calculate the distance to the work location.</string>
+    <string name="diagnostics_probe_conservative">Conservative check: %1$s + %2$s ≈ %3$s m %4$s %5$d m</string>
+    <string name="diagnostics_probe_distance">Distance %1$s m %2$s %3$d m</string>
+    <string name="diagnostics_probe_inaccurate">Accuracy is outside the %1$d m limit. Location check failed.</string>
+    <string name="diagnostics_probe_outside">Outside the arrival radius</string>
+    <string name="diagnostics_probe_inside">Meets the arrival criteria</string>
+    <string name="diagnostics_probe_live_result">Fresh location · %1$s\n%2$s\n%3$s</string>
+
+    <string name="diagnostics_notifications_title">Test notifications and sounds</string>
+    <string name="diagnostics_notifications_detail">Use test notifications to check sounds, banners, and links. Your arrival reminder history and clock-out timer stay intact.</string>
+    <string name="diagnostics_test_arrival">Test arrival notification</string>
+    <string name="diagnostics_test_departure">Test off-duty notification</string>
+    <string name="diagnostics_channel_settings">Channel settings</string>
+    <string name="diagnostics_channel_sound">Sound and display</string>
+    <string name="diagnostics_open_channel">Open %2$s for %1$s</string>
+    <string name="diagnostics_monitor_detail">Silent notification while monitoring</string>
+    <string name="diagnostics_channel_detail">Set banners, sound, and vibration for this channel.</string>
+    <string name="diagnostics_settings_unavailable">Couldn’t open settings. Make the change in your system settings.</string>
+
+    <string name="diagnostics_config_title">Export or import settings</string>
+    <string name="diagnostics_config_detail">Use the system file picker to read and write files on this device. No storage permission or internet connection is needed.</string>
+    <string name="diagnostics_config_export_warning">Keep your export secure. It contains work location coordinates, the selected app’s package name, and the custom calendar URL.</string>
+    <string name="diagnostics_config_old_version_warning">Version 1.0.1 can only import notes up to %1$d characters. This version exports the full notes.</string>
+    <string name="diagnostics_export_config">Export settings JSON</string>
+    <string name="diagnostics_import_config">Import settings JSON</string>
+    <string name="diagnostics_import_calendar">Import offline calendar (JSON / TXT)</string>
+
+    <string name="diagnostics_logs_title">Local diagnostic logs</string>
+    <plurals name="diagnostics_logs_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="diagnostics_logs_all">All</string>
+    <string name="diagnostics_logs_clear">Clear logs</string>
+    <string name="diagnostics_logs_empty">No diagnostic logs yet</string>
+    <string name="diagnostics_logs_filter_empty">No logs in this category</string>
+    <string name="diagnostics_logs_clear_title">Clear all local diagnostic logs?</string>
+    <string name="diagnostics_logs_clear_detail">Only diagnostic logs will be deleted. Today’s arrival reminder history and clock-out timer stay intact.</string>
+    <string name="diagnostics_logs_clear_confirm">Clear logs</string>
+    <string name="diagnostics_dismiss">Cancel</string>
+</resources>

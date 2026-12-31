@@ -20,6 +20,7 @@ class ShiftRuntimeTest {
     private var failCancel = false
     private var allowed = true
     private val notifications = mutableListOf<Boolean>()
+    private val events = mutableListOf<LogEvent>()
     private val alarms = mutableMapOf<Alarm, ZonedDateTime>()
     private val port = object : RuntimePort {
         override suspend fun config() = config
@@ -47,7 +48,7 @@ class ShiftRuntimeTest {
             if (failCancel) throw IOException()
             notifications.clear()
         }
-        override suspend fun log(message: String) {}
+        override suspend fun log(event: LogEvent) { events += event }
     }
     private fun runtime() = ShiftRuntime(port) { now }
     private val engine = runtime()
@@ -59,6 +60,8 @@ class ShiftRuntimeTest {
         failNotify = true
         coroutineScope { repeat(4) { launch { engine.onFix(place, fix) } } }
         assertEquals(listOf(false), notifications)
+        assertEquals(1, events.count { it == LogEvent.DELIVERY_UNCERTAIN })
+        assertFalse(LogEvent.ARRIVAL_SUBMITTED in events)
         assertFalse(state.arrival!!.submitted)
         engine.disable()
         runtime().enable()
@@ -114,6 +117,8 @@ class ShiftRuntimeTest {
         engine.departureAlarm()
         runtime().departureAlarm()
         assertEquals(listOf(false, true), notifications)
+        assertEquals(1, events.count { it == LogEvent.ARRIVAL_SUBMITTED })
+        assertEquals(1, events.count { it == LogEvent.DEPARTURE_SUBMITTED })
         assertTrue(state.departure!!.submitted)
         assertFalse(Alarm.DUE in alarms)
     }

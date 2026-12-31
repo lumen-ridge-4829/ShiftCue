@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_category_location">定位</string>
+    <string name="logs_category_schedule">调度</string>
+    <string name="logs_category_error">异常</string>
+    <string name="logs_category_other">其他</string>
+    <string name="logs_stamp">M月d日 HH:mm:ss</string>
+    <string name="logs_line">%1$s %2$s · %3$s</string>
+    <string name="logs_checking_window">正在检查监听窗口</string>
+    <string name="logs_arrival_submitted">已提交到岗提醒</string>
+    <string name="logs_departure_submitted">已提交下班提醒</string>
+    <string name="logs_disabled">已停用并取消提醒</string>
+    <string name="logs_rescheduled">已按当前时区重排</string>
+    <string name="logs_start_corrected">已修正今日起点</string>
+    <string name="logs_arrival_clicked">正式上班通知首次点击</string>
+    <string name="logs_departure_expired">下班提醒跨日过期，已跳过补发</string>
+    <string name="logs_stop_pending">停用待补偿</string>
+    <string name="logs_monitor_paused">权限不足或定位关闭，监听暂停</string>
+    <string name="logs_permission_revoked">定位或提醒权限失效，已暂停监听</string>
+    <string name="logs_delivery_uncertain">已预占，通知提交结果不确定，不会自动重发</string>
+    <string name="logs_system_task_failed">系统任务未完成，请打开应用检查权限与提醒状态</string>
+    <string name="logs_service_start_failed">无法启动定位前台服务，请检查权限</string>
+    <string name="logs_monitor_failed">定位监听异常，已停止</string>
+    <string name="logs_precise_required">请先授予精确位置权限</string>
+    <string name="logs_location_unsupported">设备不支持定位</string>
+    <string name="logs_location_disabled">请开启系统定位</string>
+    <string name="logs_provider_disabled">系统定位或定位来源已关闭</string>
+    <string name="logs_no_provider">没有可用的 GPS 或网络定位来源</string>
+    <string name="logs_location_revoked">定位权限已失效，请重新授权</string>
+    <string name="logs_provider_gps">GPS</string>
+    <string name="logs_provider_network">网络</string>
+    <string name="logs_probe_mock">%1$s 模拟定位已拒绝</string>
+    <string name="logs_probe_invalid_time">%1$s 定位时间无效</string>
+    <string name="logs_probe_invalid_data">%1$s 定位数据无效</string>
+    <string name="logs_probe_stale">%1$s 定位已超过 60 秒</string>
+    <string name="logs_probe_cached">已忽略系统缓存，请等待新定位</string>
+    <string name="logs_probe_mock_warning">%1$s 模拟定位（已拒绝）\n不能用于判断真实到岗。</string>
+    <string name="logs_probe_stale_warning">%1$s 超 60s 旧点（已拒绝）\n无法反映当前位置。</string>
+    <string name="logs_probe_invalid_warning">%1$s（已拒绝）</string>
+    <string name="logs_probe_timeout_reason">定位超时，%1$s</string>
+    <string name="logs_probe_timeout">20 秒内未收到新定位，请移至开阔处重试</string>
+    <string name="logs_probe_unavailable">定位暂不可用，请检查系统设置后重试</string>
+</resources>

@@ -69,7 +69,7 @@ object ConfigCodec {
         try {
             val root = Json.parseToJsonElement(text).fields("version", "place", "rules", "targetAppPackage")
             val version = root.integer("version")
-            require(version in 1..VERSION) { "配置文件版本不受支持" }
+            require(version in 1..VERSION) { "Unsupported configuration version" }
             val place = root.getValue("place").fields(
                 "placeName", "latitude", "longitude", "radiusMeters", "maxAccuracyMeters", "conservativeMode",
             )
@@ -82,14 +82,14 @@ object ConfigCodec {
                 else rawCalendar.fields("mode", "weekdays", "exceptions", "region", "sourceUrl")
             val weekdaysArray = calendar.getValue("weekdays") as? JsonArray ?: invalid()
             val weekdays = weekdaysArray.map { DayOfWeek.valueOf(it.string()) }.toSet()
-            require(weekdays.size == weekdaysArray.size) { "工作星期重复" }
+            require(weekdays.size == weekdaysArray.size) { "Duplicate workday" }
             val exceptions = calendar.dateMap("exceptions") { DayException.valueOf(it) }
             val notes = rules.dateMap("exceptionNotes") { it }
-            require(exceptions.keys.containsAll(notes.keys)) { "备注缺少对应的例外日期" }
+            require(exceptions.keys.containsAll(notes.keys)) { "Note does not have a matching exception date" }
             // JsonObject keeps the last value for duplicate names. Count member separators
             // in the source too, so an ambiguous backup cannot silently override a setting.
             val uniqueMembers = root.size + place.size + rules.size + calendar.size + exceptions.size + notes.size
-            require(memberCount(text) == uniqueMembers) { "配置文件存在重复字段" }
+            require(memberCount(text) == uniqueMembers) { "Duplicate configuration field" }
             return ShiftCueConfig(
                 place = PlaceProfile(
                     placeName = place.getValue("placeName").string(),
@@ -118,13 +118,13 @@ object ConfigCodec {
                 targetAppPackage = root.getValue("targetAppPackage").takeUnless { it == JsonNull }?.string(),
             )
         } catch (failure: DateTimeException) {
-            throw IllegalArgumentException("配置日期或时刻无效", failure)
+            throw IllegalArgumentException("Invalid configuration date or time", failure)
         }
     }
 
     private fun JsonElement.fields(vararg names: String): JsonObject {
         val obj = this as? JsonObject ?: invalid()
-        require(obj.keys == names.toSet()) { "配置字段缺失或无法识别" }
+        require(obj.keys == names.toSet()) { "Missing or unrecognized configuration fields" }
         return obj
     }
 
@@ -136,7 +136,7 @@ object ConfigCodec {
 
     private fun JsonObject.integer(name: String): Int {
         val token = getValue(name).literal()
-        require(numberPattern.matches(token)) { "数字格式无效" }
+        require(numberPattern.matches(token)) { "Invalid number format" }
         return token.toIntOrNull() ?: invalid()
     }
 
@@ -146,7 +146,7 @@ object ConfigCodec {
         val element = getValue(name)
         if (element == JsonNull) return null
         val token = element.literal()
-        require(numberPattern.matches(token)) { "坐标格式无效" }
+        require(numberPattern.matches(token)) { "Invalid coordinate format" }
         return token.toDoubleOrNull()?.takeIf { it.isFinite() } ?: invalid()
     }
 
@@ -154,7 +154,7 @@ object ConfigCodec {
         val values = getValue(name) as? JsonObject ?: invalid()
         return values.entries.associate { (key, element) ->
             val date = LocalDate.parse(key)
-            require(date.toString() == key) { "例外日期格式无效" }
+            require(date.toString() == key) { "Invalid exception date format" }
             date to convert(element.string())
         }
     }
@@ -174,5 +174,5 @@ object ConfigCodec {
         return count
     }
 
-    private fun invalid(): Nothing = throw IllegalArgumentException("配置值类型或格式无效")
+    private fun invalid(): Nothing = throw IllegalArgumentException("Invalid configuration value or format")
 }

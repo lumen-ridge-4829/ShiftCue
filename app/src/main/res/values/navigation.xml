@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_home">Home</string>
+    <string name="navigation_place">Place</string>
+    <string name="navigation_schedule">Schedule</string>
+    <string name="navigation_rules">Rules</string>
+    <string name="navigation_tools">Tools</string>
+    <string name="navigation_place_title">Work geofence</string>
+    <string name="navigation_schedule_title">Workdays and time windows</string>
+    <string name="navigation_rules_title">App and clock-out rules</string>
+    <string name="navigation_tools_title">Diagnostics and tools</string>
+    <string name="navigation_privacy_label">On-device only</string>
+    <string name="navigation_privacy_title">On-device privacy</string>
+    <string name="navigation_privacy_local">Your location and settings stay on this device and are never uploaded. Daily reminders and workday checks run offline.</string>
+    <string name="navigation_privacy_network">The app connects over HTTPS only when you check for updates, download an update, or refresh the public holiday calendar. Android asks you to confirm before installing an update.</string>
+    <string name="navigation_privacy_backup">Automatic backup is disabled. Keep manually exported files safe, as they contain your location and settings.</string>
+    <string name="navigation_privacy_confirm">Got it</string>
+</resources>

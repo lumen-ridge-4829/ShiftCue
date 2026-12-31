@@ -25,13 +25,20 @@ fun InputStream.readDocument(): String = use {
     while (true) {
         val count = read(buffer)
         if (count < 0) break
-        require(output.size() + count <= 1_048_576) { "文件不能超过 1 MiB" }
+        require(output.size() + count <= 1_048_576) { "Document exceeds 1 MiB" }
         output.write(buffer, 0, count)
     }
     output.toByteArray().decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
 }
 
-data class LocalCalendar(val pack: CalendarPack, val source: String, val updatedAt: String)
+enum class CalendarSource {
+    BUNDLED,
+    ONLINE_CACHE,
+    IMPORTED,
+    LEGACY_IMPORT,
+}
+
+data class LocalCalendar(val pack: CalendarPack, val source: CalendarSource, val updatedAt: String?)
 
 class CalendarStore(private val store: DataStore<Preferences>, private val asset: (String) -> String) {
     private val legacy = stringPreferencesKey("calendar_v1")
@@ -47,18 +54,14 @@ class CalendarStore(private val store: DataStore<Preferences>, private val asset
     private fun previous(prefs: Preferences, region: HolidayRegion): String? =
         prefs[key(region)] ?: prefs[legacy]?.takeIf { region != HolidayRegion.JAPAN }
 
-    private data class Cached(val text: String?, val importDate: String?)
+    private data class Cached(val text: String?, val importDate: String?, val isLegacy: Boolean)
 
     val catalog = store.data.map { prefs ->
         HolidayRegion.entries.associateWith { region ->
             val text = previous(prefs, region)
-            val importDate = when {
-                text == null -> null
-                prefs[key(region)] == null -> "旧版导入"
-                region == custom -> prefs[importedAt]
-                else -> null
-            }
-            Cached(text, importDate)
+            val isLegacy = text != null && prefs[key(region)] == null
+            val importDate = prefs[importedAt].takeIf { text != null && !isLegacy && region == custom }
+            Cached(text, importDate, isLegacy)
         }
     }.distinctUntilChanged().map { snapshots ->
         withContext(Dispatchers.IO) {
@@ -72,11 +75,12 @@ class CalendarStore(private val store: DataStore<Preferences>, private val asset
                         else -> bundled.mergedWith(local)
                     }
                     val source = when {
-                        local == null -> "内置基线"
-                        cached.importDate != null -> "SAF 导入"
-                        else -> "在线缓存"
+                        local == null -> CalendarSource.BUNDLED
+                        cached.isLegacy -> CalendarSource.LEGACY_IMPORT
+                        cached.importDate != null -> CalendarSource.IMPORTED
+                        else -> CalendarSource.ONLINE_CACHE
                     }
-                    val date = cached.importDate ?: pack.version
+                    val date = if (cached.isLegacy) null else cached.importDate ?: pack.version
                     put(region, LocalCalendar(pack, source, date))
                 }
             }

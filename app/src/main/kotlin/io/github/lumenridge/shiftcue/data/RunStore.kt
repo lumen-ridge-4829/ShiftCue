@@ -6,14 +6,12 @@ import io.github.lumenridge.shiftcue.runtime.*
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 class RunStore(private val store: DataStore<Preferences>) {
     private val enabled = booleanPreferencesKey("enabled")
     private val events = stringPreferencesKey("events")
-    private val stamp = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
 
     private class Entry(name: String) {
         val day = longPreferencesKey(name + "_day")
@@ -55,11 +53,13 @@ class RunStore(private val store: DataStore<Preferences>) {
         }
     }
 
-    val logs = store.data.map { it[events]?.lines().orEmpty() }.distinctUntilChanged()
+    val logs = store.data.map { it[events] }.distinctUntilChanged().map { lines ->
+        lines?.lines()?.map { RecordedLog.decode(it) }.orEmpty()
+    }
 
-    suspend fun log(message: String) {
+    suspend fun log(event: LogEvent) {
         store.edit { p ->
-            val entry = LocalDateTime.now().format(stamp) + " " + message
+            val entry = RecordedLog(LocalDateTime.now().withNano(0), event).encode()
             p[events] = (listOf(entry) + p[events]?.lines().orEmpty().take(99)).joinToString("\n")
         }
     }

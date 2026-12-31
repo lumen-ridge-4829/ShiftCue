@@ -4,6 +4,7 @@ import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
 import io.github.lumenridge.shiftcue.domain.calendar.validCalendarUrl
 import io.github.lumenridge.shiftcue.domain.update.Release
 import io.github.lumenridge.shiftcue.domain.update.ReleaseAsset
+import io.github.lumenridge.shiftcue.domain.update.ReleasePageError
 import io.github.lumenridge.shiftcue.domain.update.SemanticVersion
 import io.github.lumenridge.shiftcue.domain.update.UpdateResult
 import io.github.lumenridge.shiftcue.domain.update.checkForUpdate
@@ -33,21 +34,21 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
         val primary = checkForUpdate(installed, ::latestRelease)
         if (primary !is UpdateResult.Failure) return primary
         val current = SemanticVersion.parse(installed) ?: return primary
-        fun failed(reason: String) = UpdateResult.Failure("${primary.message}备用发布页$reason。")
+        fun failed(error: ReleasePageError) = primary.copy(releasePageError = error)
         val tag = try {
             request("$releases/latest", "text/html") { connection, status ->
                 if (status !in redirects) throw HttpFailure(status)
                 releaseTag(connection)
             }
         } catch (failure: HttpFailure) {
-            return if (failure.status in 200..399) failed("未返回有效的版本重定向")
-            else failed("请求失败（HTTP ${failure.status}）")
+            return if (failure.status in 200..399) failed(ReleasePageError.MissingRedirect)
+            else failed(ReleasePageError.Http(failure.status))
         } catch (_: SocketTimeoutException) {
-            return failed("请求超时")
+            return failed(ReleasePageError.Timeout)
         } catch (_: IOException) {
-            return failed("连接失败")
-        } ?: return failed("重定向地址无效")
-        val version = SemanticVersion.parse(tag) ?: return failed("版本号无效")
+            return failed(ReleasePageError.Connection)
+        } ?: return failed(ReleasePageError.InvalidRedirect)
+        val version = SemanticVersion.parse(tag) ?: return failed(ReleasePageError.InvalidVersion)
         if (version <= current) return UpdateResult.UpToDate
         return UpdateResult.Available(probeRelease(tag))
     }
@@ -72,12 +73,7 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
         val apk = probe(name, url)
         val checksum = if (apk != null) probe("$name.sha256", "$url.sha256") else null
         // Never let a failed checksum probe silently downgrade to an unchecked download.
-        val body = "已通过免 API 限流通道检测到新版本。" + if (checksum != null) {
-            "可在应用内下载并校验更新，或前往发布页查看完整更新说明。"
-        } else {
-            "可前往发布页查看完整更新说明。"
-        }
-        return Release(tag, tag, body, page, apk?.takeIf { checksum != null }, checksum, fromReleasePage = true)
+        return Release(tag, tag, "", page, apk?.takeIf { checksum != null }, checksum, fromReleasePage = true)
     }
 
     private suspend fun probe(name: String, url: String): ReleaseAsset? = try {
@@ -112,18 +108,18 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
     }
 
     private fun redirect(connection: HttpsURLConnection): URI {
-        val target = connection.getHeaderField("Location") ?: throw IOException("缺少重定向地址")
+        val target = connection.getHeaderField("Location") ?: throw IOException("Missing redirect location")
         val uri = try { connection.url.toURI().resolve(target) } catch (_: IllegalArgumentException) {
-            throw IOException("重定向地址无效")
+            throw IOException("Invalid redirect location")
         }
         if (uri.scheme != "https" || uri.rawUserInfo != null || uri.fragment != null ||
-            uri.port !in listOf(-1, 443)) throw IOException("不支持的重定向")
+            uri.port !in listOf(-1, 443)) throw IOException("Unsupported redirect URI")
         return uri
     }
 
     private fun assetRedirect(connection: HttpsURLConnection): URI {
         val uri = redirect(connection)
-        if (uri.host !in assetHosts) throw IOException("不支持的下载重定向")
+        if (uri.host !in assetHosts) throw IOException("Unsupported asset redirect host")
         return uri
     }
 
@@ -162,6 +158,6 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
                 connection.disconnect()
             }
         }
-        throw IOException("下载重定向过多")
+        throw IOException("Too many asset redirects")
     }
 }

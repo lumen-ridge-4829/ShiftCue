@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="place_permission_required">请先授予精确位置权限，然后再次获取当前位置。</string>
+    <string name="place_location_filled">已获取新定位并填充坐标</string>
+    <string name="place_clipboard_empty">剪贴板中没有坐标文本。</string>
+    <string name="place_clipboard_invalid">请粘贴有效的纬度和经度，可用英文逗号、中文逗号或空格分隔。</string>
+    <string name="place_clipboard_filled">已解析坐标并填充经纬度</string>
+    <string name="place_info_title">地点信息</string>
+    <string name="place_name">地点名称</string>
+    <string name="place_name_example">例如：示例办公点</string>
+    <string name="place_locating">正在获取新定位…</string>
+    <string name="place_location_cancelled">已取消定位</string>
+    <string name="place_cancel_location">取消定位</string>
+    <string name="place_get_location">一键获取当前位置</string>
+    <string name="place_paste_coordinates">粘贴并解析坐标</string>
+    <string name="place_paste_hint">粘贴格式为纬度在前、经度在后，可用逗号或空格分隔。</string>
+    <string name="place_latitude">纬度</string>
+    <string name="place_longitude">经度</string>
+    <string name="place_latitude_required">请输入纬度</string>
+    <string name="place_longitude_required">请输入经度</string>
+    <string name="place_latitude_sign">切换纬度正负号</string>
+    <string name="place_longitude_sign">切换经度正负号</string>
+    <string name="place_coordinate_range">−%1$d 到 %1$d</string>
+    <string name="place_coordinate_invalid">请输入 −%1$d 到 %1$d 之间的数值</string>
+    <string name="place_fence_settings">围栏参数</string>
+    <string name="place_radius">触发半径</string>
+    <string name="place_radius_label">半径（米）</string>
+    <string name="place_accuracy">最大允许精度</string>
+    <string name="place_accuracy_label">精度（米）</string>
+    <string name="place_conservative_mode">保守判定模式</string>
+    <string name="place_restored">已恢复已保存的地点配置</string>
+    <string name="place_restore">恢复已保存</string>
+    <string name="place_save">保存地点配置</string>
+    <string name="place_fence_preview">围栏示意图</string>
+    <string name="place_fence_center">中心点为目标地点</string>
+    <string name="place_fence_radius_invalid">输入有效半径以预览外圈</string>
+    <string name="place_fence_radius">外虚线 · 触发半径 %1$d m</string>
+    <string name="place_fence_conservative_off">保守判定已关闭</string>
+    <string name="place_fence_inner">内实线 · 保守有效区 %1$d m</string>
+    <string name="place_fence_inner_invalid">输入有效参数以预览保守有效区</string>
+    <string name="place_coordinates_unset">尚未设置有效坐标</string>
+    <string name="place_coordinates_valid">坐标有效 · %1$s, %2$s</string>
+    <string name="place_meters">%1$d m</string>
+    <string name="place_decrease_meters">%1$s 减少 %2$d 米</string>
+    <string name="place_increase_meters">%1$s 增加 %2$d 米</string>
+    <string name="place_meter_range">%1$d–%2$d 米</string>
+    <string name="place_meter_invalid">请输入 %1$d–%2$d 米之间的整数</string>
+    <string name="place_conservative_rule">accuracy &lt;= %1$s\n且 distance + accuracy &lt;= %2$s</string>
+    <string name="place_conservative_hint">定位误差越大，需要越靠近目标地点才能触发提醒。</string>
+    <string name="place_conservative_warning">当前精度阈值不小于触发半径，保守模式可能极难触发。可调大半径或调小精度阈值。</string>
+
+    <string name="place_link_target">联动目标应用</string>
+    <string name="place_link_target_missing_hint">原选定应用已卸载或无法从桌面启动。点击通知时会提示“未找到所选应用，请重新配置”，返回主页且不开始下班计时。</string>
+    <string name="place_link_choose_again">重新选择</string>
+    <string name="place_link_choose_app">选择已安装应用</string>
+    <string name="place_link_set_reminder_only">改为仅提醒</string>
+    <string name="place_link_enter_package">手动输入包名</string>
+    <string name="place_link_rules">下班提醒</string>
+    <string name="place_link_enable_reminder">启用下班提醒</string>
+    <plurals name="place_link_min_duration">
+        <item quantity="other">最低工时（最多 %1$d 小时）</item>
+    </plurals>
+    <string name="place_link_enable_earliest">启用最早下班时刻</string>
+    <string name="place_link_earliest_time_button">最早下班时刻  %1$s</string>
+    <string name="place_link_earliest_time_title">最早下班时刻</string>
+    <string name="place_link_disabled_hint">关闭后仅保留上班提醒。</string>
+    <string name="place_link_save">保存联动配置</string>
+    <string name="place_link_app_missing">未找到所选应用</string>
+    <string name="place_link_no_app">不打开任何应用</string>
+    <string name="place_link_uninstalled">已卸载</string>
+    <string name="place_link_reminder_only">仅提醒</string>
+    <string name="place_link_installed">已安装</string>
+    <string name="place_link_search_apps">搜索应用名称或包名</string>
+    <string name="place_link_reminder_only_option">仅提醒，不打开应用</string>
+    <string name="place_link_selected">已选中</string>
+    <string name="place_link_no_search_results">未找到匹配的桌面应用，可关闭后手动输入包名。</string>
+    <string name="place_link_package_label">Android 应用包名</string>
+    <string name="place_link_invalid_self">无法选择本应用。</string>
+    <string name="place_link_invalid_length">包名不能超过 %1$d 个字符。</string>
+    <string name="place_link_package_hint">至少两段，用英文句点隔开。每段以字母开头，可含数字和下划线。</string>
+    <string name="place_link_cancel">取消</string>
+    <string name="place_link_confirm">确认</string>
+    <string name="place_link_enabled">已开启</string>
+    <string name="place_link_disabled">已关闭</string>
+    <plurals name="place_link_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <plurals name="place_link_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="place_link_preview_title">规则实时试算</string>
+    <string name="place_link_due_with_floor">max(到岗时间 + 工时, %1$s)</string>
+    <string name="place_link_due_without_floor">到岗时间 + 工时</string>
+    <string name="place_link_due_same_day">%1$s 到岗 → %2$s 提醒</string>
+    <string name="place_link_due_next_day">%1$s 到岗 → 次日 %2$s，过期不发</string>
+    <string name="place_link_timer_hint">仅首次点击正式上班通知触发计时，重复点击不顺延。跨过次日 00:00 自动标记过期，不跨日补发。</string>
+</resources>

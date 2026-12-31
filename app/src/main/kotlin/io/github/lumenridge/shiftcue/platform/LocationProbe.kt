@@ -1,12 +1,13 @@
 package io.github.lumenridge.shiftcue.platform
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.annotation.StringRes
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.domain.PlaceProfile
+import io.github.lumenridge.shiftcue.runtime.LogEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -19,14 +20,37 @@ sealed interface ProbeResult {
     class Fix(
         val latitude: Double,
         val longitude: Double,
-        val provider: String,
+        @param:StringRes private val provider: Int,
         val accuracyMeters: Double,
         val distanceMeters: Double?,
         val cached: Boolean,
         val ageSeconds: Double,
-    ) : ProbeResult
+    ) : ProbeResult {
+        fun resolveProvider(context: Context) = context.getString(provider)
+    }
 
-    class Error(val message: String) : ProbeResult
+    class Error internal constructor(
+        @param:StringRes private val message: Int,
+        val kind: ProbeKind? = null,
+        @param:StringRes private val provider: Int? = null,
+        private val timedOut: Boolean = false,
+    ) : ProbeResult {
+        internal fun withTimeout() = Error(message, kind, provider, timedOut = true)
+
+        fun resolve(context: Context, diagnostic: Boolean = false): String {
+            val text = if (provider == null) context.getString(message) else {
+                val source = context.getString(provider)
+                when {
+                    diagnostic && kind == ProbeKind.MOCK -> context.getString(R.string.logs_probe_mock_warning, source)
+                    diagnostic && kind == ProbeKind.STALE -> context.getString(R.string.logs_probe_stale_warning, source)
+                    diagnostic && kind == ProbeKind.INVALID ->
+                        context.getString(R.string.logs_probe_invalid_warning, context.getString(message, source))
+                    else -> context.getString(message, source)
+                }
+            }
+            return if (timedOut) context.getString(R.string.logs_probe_timeout_reason, text) else text
+        }
+    }
 }
 
 object LocationProbe {
@@ -42,19 +66,20 @@ object LocationProbe {
         var lastError: ProbeResult.Error? = null
 
         fun evaluate(location: Location, subscribed: Long?, now: Long): ProbeResult {
-            val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "Network"
+            val source = if (location.provider == LocationManager.GPS_PROVIDER) R.string.logs_provider_gps
+                else R.string.logs_provider_network
             val elapsed = location.elapsedRealtimeNanos
             val kind = probeKind(elapsed, subscribed, now, location.isMock)
             when (kind) {
-                ProbeKind.MOCK -> return ProbeResult.Error("$source 模拟定位已拒绝")
-                ProbeKind.INVALID -> return ProbeResult.Error("$source 定位时间无效")
-                ProbeKind.STALE -> return ProbeResult.Error("$source 定位已超过 60 秒")
-                ProbeKind.CACHED -> if (!diagnostic) return ProbeResult.Error("已忽略系统缓存，请等待新定位")
+                ProbeKind.MOCK -> return ProbeResult.Error(R.string.logs_probe_mock, kind, source)
+                ProbeKind.INVALID -> return ProbeResult.Error(R.string.logs_probe_invalid_time, kind, source)
+                ProbeKind.STALE -> return ProbeResult.Error(R.string.logs_probe_stale, kind, source)
+                ProbeKind.CACHED -> if (!diagnostic) return ProbeResult.Error(R.string.logs_probe_cached, kind)
                 ProbeKind.LIVE -> Unit
             }
             if (!location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy < 0f ||
                 location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0
-            ) return ProbeResult.Error("$source 定位数据无效")
+            ) return ProbeResult.Error(R.string.logs_probe_invalid_data, ProbeKind.INVALID, source)
             return ProbeResult.Fix(
                 latitude = location.latitude,
                 longitude = location.longitude,
@@ -90,47 +115,37 @@ object LocationProbe {
                     .first()
             }
             fresh ?: run {
-                withContext(Dispatchers.IO) { requireAccess(app) }
+                withContext(Dispatchers.IO) { app.requireLocationAccess() }
                 // A cache entry shown near the start can expire while waiting.
                 fallback?.let { evaluate(it, null, SystemClock.elapsedRealtimeNanos()) }
-                    ?: ProbeResult.Error(lastError?.let { "定位超时，${it.message}" } ?: "20 秒内未收到新定位，请移至开阔处重试")
+                    ?: lastError?.withTimeout() ?: ProbeResult.Error(R.string.logs_probe_timeout)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: LocationUnavailable) {
-            ProbeResult.Error(e.reason)
+            ProbeResult.Error(e.reason.text)
         } catch (_: SecurityException) {
-            ProbeResult.Error("定位权限已失效，请重新授权")
+            ProbeResult.Error(LogEvent.LOCATION_REVOKED.text)
         } catch (_: RuntimeException) {
-            ProbeResult.Error("定位暂不可用，请检查系统设置后重试")
+            ProbeResult.Error(R.string.logs_probe_unavailable)
         }
-    }
-
-    private fun requireAccess(context: Context): LocationManager {
-        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            throw LocationUnavailable("请先授予精确位置权限")
-        }
-        val manager = context.getSystemService(LocationManager::class.java)
-            ?: throw LocationUnavailable("设备不支持定位")
-        if (!manager.isLocationEnabled) throw LocationUnavailable("请开启系统定位")
-        return manager
     }
 
     private suspend fun cachedReadings(context: Context): List<Location> = withContext(Dispatchers.IO) {
-        val manager = requireAccess(context)
+        val manager = context.requireLocationAccess()
         locationProviders.mapNotNull { provider ->
             try {
                 manager.getLastKnownLocation(provider)
             } catch (_: IllegalArgumentException) {
                 null
             } catch (_: SecurityException) {
-                throw LocationUnavailable("定位权限已失效，请重新授权")
+                throw LocationUnavailable(LogEvent.LOCATION_REVOKED)
             }
         }.sortedBy { it.elapsedRealtimeNanos }
     }
 }
 
-internal enum class ProbeKind { LIVE, CACHED, STALE, MOCK, INVALID }
+enum class ProbeKind { LIVE, CACHED, STALE, MOCK, INVALID }
 
 internal fun probeKind(elapsed: Long, subscribed: Long?, now: Long, mock: Boolean): ProbeKind = when {
     mock -> ProbeKind.MOCK

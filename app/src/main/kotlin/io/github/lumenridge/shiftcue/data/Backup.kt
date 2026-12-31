@@ -10,7 +10,7 @@ object Backup {
 
     fun write(config: ShiftCueConfig, output: OutputStream) = output.use {
         val bytes = ConfigCodec.encode(config).encodeToByteArray()
-        require(bytes.size <= 1_048_576) { "备份超过 1 MiB" }
+        require(bytes.size <= 1_048_576) { "Backup exceeds 1 MiB" }
         it.write(bytes)
     }
 }

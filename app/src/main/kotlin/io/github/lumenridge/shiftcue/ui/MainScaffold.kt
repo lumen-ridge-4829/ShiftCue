@@ -1,5 +1,6 @@
 package io.github.lumenridge.shiftcue.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -62,22 +63,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.ui.theme.ShiftCueDialogShape
 import io.github.lumenridge.shiftcue.ui.theme.ShiftCueSpacing
 
-private data class Destination(val label: String, val title: String, val icon: ImageVector)
+private data class Destination(@param:StringRes val label: Int, @param:StringRes val title: Int, val icon: ImageVector)
 
 private val destinations = listOf(
-    Destination("概览", "到点打", Icons.Outlined.Home),
-    Destination("地点", "地点围栏", Icons.Outlined.LocationOn),
-    Destination("日程", "工作日历与窗口", Icons.Outlined.DateRange),
-    Destination("联动", "联动与下班规则", ClockIcon),
-    Destination("诊断", "诊断与工具", PulseIcon),
+    Destination(R.string.navigation_home, R.string.app_name, Icons.Outlined.Home),
+    Destination(R.string.navigation_place, R.string.navigation_place_title, Icons.Outlined.LocationOn),
+    Destination(R.string.navigation_schedule, R.string.navigation_schedule_title, Icons.Outlined.DateRange),
+    Destination(R.string.navigation_rules, R.string.navigation_rules_title, ClockIcon),
+    Destination(R.string.navigation_tools, R.string.navigation_tools_title, PulseIcon),
 )
 
 private val mediumWindowWidth = 600.dp
@@ -87,7 +92,6 @@ private val minTouchTarget = 48.dp
 private val privacyIconSize = 18.dp
 private val privacyHorizontalPadding = 12.dp
 private val noInsets = WindowInsets(0, 0, 0, 0)
-private const val PrivacyLabel = "位置纯本地 · 仅更新与日历联网"
 
 @Composable
 fun MainScaffold(
@@ -104,7 +108,7 @@ fun MainScaffold(
         Scaffold(
             modifier = Modifier.imePadding(),
             topBar = {
-                ShiftCueTopBar(destinations[selected].title) { showPrivacy = true }
+                ShiftCueTopBar(stringResource(destinations[selected].title)) { showPrivacy = true }
             },
             bottomBar = {
                 if (!useRail) BottomNavigation(selected, onSelect)
@@ -155,6 +159,7 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val requesters = remember { List(destinations.size) { BringIntoViewRequester() } }
+    val labels = destinations.map { stringResource(it.label) }
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         BoxWithConstraints(
@@ -163,8 +168,8 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
                 .navigationBarsPadding()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         ) {
-            val minItemWidth = destinations.maxOf { destination ->
-                with(density) { measurer.measure(destination.label, labelStyle).size.width.toDp() }
+            val minItemWidth = labels.maxOf { label ->
+                with(density) { measurer.measure(label, labelStyle).size.width.toDp() }
             } + ShiftCueSpacing.xs
             val itemGap = 8.dp
             val requiredWidth = maxOf(minTouchTarget, minItemWidth) * destinations.size +
@@ -185,7 +190,17 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
                         selected = index == selected,
                         onClick = { onSelect(index) },
                         icon = { Icon(destination.icon, contentDescription = null) },
-                        label = { Text(destination.label, style = labelStyle, maxLines = 1, softWrap = false) },
+                        label = {
+                            Text(
+                                text = labels[index],
+                                modifier = Modifier.fillMaxWidth(),
+                                style = labelStyle,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                         alwaysShowLabel = true,
                     )
                 }
@@ -218,10 +233,12 @@ private fun SideNavigation(selected: Int, onSelect: (Int) -> Unit) {
                         icon = { Icon(destination.icon, contentDescription = null) },
                         label = {
                             Text(
-                                destination.label,
+                                stringResource(destination.label),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = ShiftCueSpacing.xs),
                                 style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         },
                         alwaysShowLabel = true,
@@ -241,6 +258,7 @@ private fun ShiftCueTopBar(title: String, onPrivacyClick: () -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
+    val privacyLabel = stringResource(R.string.navigation_privacy_label)
 
     Surface(color = colors.surface) {
         BoxWithConstraints(
@@ -249,13 +267,15 @@ private fun ShiftCueTopBar(title: String, onPrivacyClick: () -> Unit) {
             ),
         ) {
             val pillWidth = with(density) {
-                measurer.measure(PrivacyLabel, typography.labelSmall).size.width.toDp()
+                measurer.measure(privacyLabel, typography.labelSmall).size.width.toDp()
             } + privacyIconSize + ShiftCueSpacing.xxs + privacyHorizontalPadding * 2
             val barPadding = ShiftCueSpacing.xxl
-            val titleWidth = with(density) {
-                measurer.measure(title, typography.titleLarge).size.width.toDp()
+            val showLabel = with(density) {
+                val available = (maxWidth - maxOf(pillWidth, minTouchTarget) - barPadding)
+                    .roundToPx().coerceAtLeast(1)
+                measurer.measure(title, typography.titleLarge, constraints = Constraints(maxWidth = available))
+                    .lineCount <= 2
             }
-            val showLabel = titleWidth + maxOf(pillWidth, minTouchTarget) + barPadding <= maxWidth
             val actionWidth = if (showLabel) maxOf(pillWidth, minTouchTarget) else minTouchTarget
             val titleHeight = with(density) {
                 val availableWidth = (maxWidth - actionWidth - barPadding).roundToPx().coerceAtLeast(1)
@@ -263,6 +283,7 @@ private fun ShiftCueTopBar(title: String, onPrivacyClick: () -> Unit) {
                     text = title,
                     style = typography.titleLarge,
                     constraints = Constraints(maxWidth = availableWidth),
+                    maxLines = 2,
                 ).size.height.toDp()
             }
 
@@ -271,9 +292,11 @@ private fun ShiftCueTopBar(title: String, onPrivacyClick: () -> Unit) {
                     Text(
                         text = title,
                         modifier = Modifier.semantics { heading() },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
-                actions = { PrivacyBadge(showLabel, onPrivacyClick) },
+                actions = { PrivacyBadge(privacyLabel, showLabel, onPrivacyClick) },
                 expandedHeight = maxOf(64.dp, titleHeight + ShiftCueSpacing.md),
                 windowInsets = noInsets,
             )
@@ -282,7 +305,7 @@ private fun ShiftCueTopBar(title: String, onPrivacyClick: () -> Unit) {
 }
 
 @Composable
-private fun PrivacyBadge(showLabel: Boolean, onClick: () -> Unit) {
+private fun PrivacyBadge(label: String, showLabel: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.padding(end = ShiftCueSpacing.xs),
@@ -300,11 +323,11 @@ private fun PrivacyBadge(showLabel: Boolean, onClick: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.Outlined.Lock,
-                contentDescription = if (showLabel) null else PrivacyLabel,
+                contentDescription = if (showLabel) null else label,
                 modifier = Modifier.size(privacyIconSize),
             )
             if (showLabel) {
-                Text(PrivacyLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
     }
@@ -316,17 +339,19 @@ private fun PrivacyDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         shape = ShiftCueDialogShape,
         icon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-        title = { Text(PrivacyLabel) },
+        title = { Text(stringResource(R.string.navigation_privacy_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(ShiftCueSpacing.xs),
             ) {
-                Text("位置与配置只保存在本机，不上传。日常提醒和工作日判定均离线运行。")
-                Text("只有你主动查更新、下载更新包或刷新公开节假日时，才通过 HTTPS 读取数据。安装由系统提示并由你确认。")
-                Text("已关闭自动备份。手动导出的文件包含地点和配置，请妥善保管。")
+                Text(stringResource(R.string.navigation_privacy_local))
+                Text(stringResource(R.string.navigation_privacy_network))
+                Text(stringResource(R.string.navigation_privacy_backup))
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text("我知道了") } },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text(stringResource(R.string.navigation_privacy_confirm)) }
+        },
     )
 }
