@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val releaseName = providers.gradleProperty("shiftcueVersionName").getOrElse("1.0.0")
-val releaseCode = providers.gradleProperty("shiftcueVersionCode").getOrElse("1").toInt()
+val releaseName = providers.gradleProperty("shiftcueVersionName").getOrElse("1.0.1")
+val releaseCode = providers.gradleProperty("shiftcueVersionCode").getOrElse("2").toInt()
 require(releaseCode in 1..2_100_000_000) { "Invalid shiftcueVersionCode" }
 require(releaseName.isNotBlank()) { "Empty shiftcueVersionName" }
 

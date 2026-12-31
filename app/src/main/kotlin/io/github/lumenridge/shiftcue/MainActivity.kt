@@ -75,17 +75,41 @@ class MainActivity : ComponentActivity() {
         val request = rememberLauncherForActivityResult(RequestMultiplePermissions()) { model.refresh() }
         var askedLocation by rememberSaveable { mutableStateOf(false) }
         var askedAlerts by rememberSaveable { mutableStateOf(false) }
+        var askedBackground by rememberSaveable { mutableStateOf(false) }
+        val packageUri = Uri.fromParts("package", packageName, null)
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+        val locationHint = "请在“权限 → 位置信息”中选择“始终允许”"
+
+        fun backgroundDetails() {
+            runCatching { startActivity(details) }
+                .onSuccess { message(locationHint) }
+                .onFailure { message("请从系统设置打开本应用，选择“权限 → 位置信息 → 始终允许”") }
+        }
+
+        val background = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+            model.refresh()
+            askedBackground = !granted
+            if (!granted) {
+                if (shouldShowRequestPermissionRationale(ACCESS_BACKGROUND_LOCATION)) message(locationHint)
+                else backgroundDetails()
+            }
+        }
 
         fun permission(index: Int) {
-            val packageUri = Uri.fromParts("package", packageName, null)
-            val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
             val target = when (index) {
                 0 -> if (!health[0] && (!askedLocation || shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION))) {
                     askedLocation = true
                     request.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
                     return
                 } else details
-                1 -> details
+                1 -> {
+                    if (permissions.action(1, askedBackground) == HealthAction.AUTHORIZE) {
+                        askedBackground = true
+                        runCatching { background.launch(ACCESS_BACKGROUND_LOCATION) }
+                            .onFailure { backgroundDetails() }
+                    } else backgroundDetails()
+                    return
+                }
                 2 -> if (Build.VERSION.SDK_INT >= 33 && !askedAlerts &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     askedAlerts = true
@@ -113,7 +137,7 @@ class MainActivity : ComponentActivity() {
             when (page) {
                 0 -> HomeScreen(
                     config, data.state, WorkCalendar(config.rules.calendar, data.catalog[config.rules.calendar.region]?.pack),
-                    health, alerts, dirty, config.targetAppPackage != null &&
+                    permissions, askedBackground, dirty, config.targetAppPackage != null &&
                         apps?.none { it.packageName == config.targetAppPackage } == true,
                     data.logs.firstOrNull { "异常" in it }, model::toggle, model::correct, ::permission,
                     onOpen = { TargetApps.open(this, config.targetAppPackage) },

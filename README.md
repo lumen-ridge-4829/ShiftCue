@@ -50,6 +50,7 @@
 部分 Android 定制系统（如荣耀 MagicOS `iAware`、MIUI/HyperOS、ColorOS、OriginOS 等）默认会拦截后台进程已结束应用的静态系统广播（例如开机恢复或恢复「闹钟和提醒」权限广播）。为保障稳定提醒：
 
 1. 请在系统的 **电池优化 / 应用启动管理** 中允许本应用 **无限制、自启动与后台活动**；
+   权限健康卡中的绿勾仅代表 Android 系统已忽略本应用的电池优化。厂商自启动和后台活动开关仍需单独确认，未忽略电池优化也可以启用提醒。
 2. 若曾在系统设置中关闭后重新打开「闹钟和提醒」权限，请**返回本应用首页一次**，应用将立即自动对账并恢复全部上下班闹钟。
 
 ## 构建与发布
@@ -60,7 +61,7 @@
 ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 ```
 
-Windows 使用 `./gradlew.bat`。默认版本为 `1.0.0`（1）。可用 `'-PshiftcueVersionName=1.0.1' '-PshiftcueVersionCode=2'` 覆盖版本。正式迭代时同步递增版本码。未提供签名配置时，R8 压缩后的 APK 位于 `app/build/outputs/apk/release/app-release-unsigned.apk`，仅供构建验证。启用本地签名需要通过环境变量同时提供 `SHIFTCUE_KEYSTORE_PATH`（仓外 JKS 绝对路径）、`SHIFTCUE_KEYSTORE_PASSWORD`、`SHIFTCUE_KEY_ALIAS` 和 `SHIFTCUE_KEY_PASSWORD`。勿把密钥或口令写入项目文件、命令行参数或日志。
+Windows 使用 `./gradlew.bat`。默认版本为 `1.0.1`（2）。可用 `'-PshiftcueVersionName=1.0.2' '-PshiftcueVersionCode=3'` 覆盖版本。正式迭代时同步递增版本码。未提供签名配置时，R8 压缩后的 APK 位于 `app/build/outputs/apk/release/app-release-unsigned.apk`，仅供构建验证。启用本地签名需要通过环境变量同时提供 `SHIFTCUE_KEYSTORE_PATH`（仓外 JKS 绝对路径）、`SHIFTCUE_KEYSTORE_PASSWORD`、`SHIFTCUE_KEY_ALIAS` 和 `SHIFTCUE_KEY_PASSWORD`。勿把密钥或口令写入项目文件、命令行参数或日志。
 
 发布由 GitHub Actions 的 **Release APK** 工作流执行。推送形如 `v1.0.1` 的标签会构建该提交。手动运行时构建所选分支或标签，可指定目标发布标签，留空使用所选标签或工程默认版本。已有同名附件会被替换，已有 Git 标签不会移动。每次发布前需确认所选提交和版本号。
 

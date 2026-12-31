@@ -36,6 +36,8 @@ class ManifestTest {
         val declared = elements("*").filter { it.tagName.startsWith("uses-permission") }
             .map { it.getAttribute("android:name") }.toSet()
         val internal = "io.github.lumenridge.shiftcue.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertTrue("Battery optimization is advisory only",
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" !in declared)
         assertEquals(allowed, declared - internal)
         val all = elements("*").flatMap {
             listOf(it.getAttribute("android:permission"), it.getAttribute("android:name"))
