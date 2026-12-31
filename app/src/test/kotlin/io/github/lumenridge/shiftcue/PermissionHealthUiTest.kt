@@ -66,11 +66,16 @@ class PermissionHealthUiTest {
 
     private val background = "检查后台始终允许位置"
 
+    private fun assertPathVisible() {
+        rule.onNodeWithText("权限 → 位置信息", substring = true).performScrollTo().assertIsDisplayed()
+            .assert(hasText("始终允许", substring = true))
+    }
+
     private fun assertAppInfo() = with(rule) {
         val intent = shadowOf(activity).nextStartedActivity
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
         assertEquals("package:${app.packageName}", intent.dataString)
-        onNodeWithText("权限 → 位置信息", substring = true).assertExists()
+        onNodeWithText("请在“权限 → 位置信息”中选择“始终允许”").assertExists()
     }
 
     @Test fun backgroundRequestIsSeparateAndFallsBackIfSystemStopsPrompting(): Unit = with(rule) {
@@ -80,6 +85,7 @@ class PermissionHealthUiTest {
         }
         openHealth()
         waitUntil(5000) { onAllNodes(hasContentDescription("检查精确位置") and hasText("查看")).fetchSemanticsNodes().isNotEmpty() }
+        assertPathVisible()
         onNodeWithContentDescription(background).performScrollTo().assert(hasText("去授权")).performClick()
         val request = requireNotNull(shadowOf(activity).lastRequestedPermission)
         assertArrayEquals(arrayOf(ACCESS_BACKGROUND_LOCATION), request.requestedPermissions)
@@ -100,6 +106,7 @@ class PermissionHealthUiTest {
         }
         openHealth()
         waitUntil(5000) { onAllNodes(hasContentDescription(background) and hasText("查看")).fetchSemanticsNodes().isNotEmpty() }
+        assertPathVisible()
         onNodeWithContentDescription(background).performScrollTo().performClick()
         assertNull(shadowOf(activity).lastRequestedPermission)
         assertAppInfo()
@@ -110,6 +117,7 @@ class PermissionHealthUiTest {
             shadowOf(app).denyPermissions(ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION)
         }
         openHealth()
+        assertPathVisible()
         onNodeWithContentDescription(background).performScrollTo().assert(hasText("去设置")).performClick()
         assertNull(shadowOf(activity).lastRequestedPermission)
         assertAppInfo()

@@ -444,7 +444,7 @@ private fun Countdown(due: ZonedDateTime) {
 
 private val checks = listOf(
     "精确位置" to "监听窗内测距，或主动获取当前位置。",
-    "后台始终允许位置" to "锁屏或在后台时，允许闹钟启动定位监听。",
+    "后台始终允许位置" to "锁屏或后台监听需要此权限。可在“权限 → 位置信息 → 始终允许”中管理。",
     "通知与提醒渠道" to "允许应用发送通知，并开启上班和下班提醒渠道。",
     "精确闹钟" to "在系统设置中重新允许“闹钟和提醒”后，请返回本应用一次，立即恢复闹钟。部分机型未开启自启动时会拦截后台广播。",
     "系统定位开关" to "开启设备定位后才能获取位置。",
@@ -482,10 +482,7 @@ private fun HealthCard(
             }
             checks.forEachIndexed { index, (name, purpose) ->
                 val action = permissions.action(index, backgroundRequested)
-                val hint = if (index == 1 && action != HealthAction.REVIEW) {
-                    "$purpose 请在位置信息中选择“始终允许”。"
-                } else purpose
-                CheckRow(name, hint, action) { onPermission(index) }
+                CheckRow(name, purpose, action) { onPermission(index) }
                 if (index == 2 && notifications?.appEnabled == true) {
                     ChannelAdvice(notifications.arrival)
                     ChannelAdvice(notifications.departure)
