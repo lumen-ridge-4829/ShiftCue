@@ -30,10 +30,22 @@ data class CalendarRefresh(
     val failed: Boolean = false,
 )
 
+internal enum class HealthAction(val label: String) {
+    AUTHORIZE("去授权"), SETTINGS("去设置"), REVIEW("查看"), CHECK("去检查"),
+}
+
 data class PermissionHealth(
     val checks: List<Boolean> = List(5) { false },
     val notifications: NotificationHealth? = null,
-)
+    val batteryExempt: Boolean = false,
+) {
+    internal fun action(index: Int, backgroundRequested: Boolean = false): HealthAction = when {
+        index == 5 -> if (batteryExempt) HealthAction.REVIEW else HealthAction.CHECK
+        checks[index] -> HealthAction.REVIEW
+        index == 1 && checks[0] && !backgroundRequested -> HealthAction.AUTHORIZE
+        else -> HealthAction.SETTINGS
+    }
+}
 
 data class Dashboard(
     val config: ShiftCueConfig,
@@ -96,7 +108,7 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
     fun refresh() {
         perform {
             val alerts = ReminderNotifications.health(app)
-            health.value = PermissionHealth(port.health(alerts), alerts)
+            health.value = PermissionHealth(port.health(alerts), alerts, port.ignoresBatteryOptimizations())
             engine.recover()
         }
         perform { apps.value = TargetApps.list(app) }

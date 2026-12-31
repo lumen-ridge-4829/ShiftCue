@@ -15,6 +15,7 @@ data class Release(
     val htmlUrl: String,
     val apk: ReleaseAsset?,
     val checksum: ReleaseAsset?,
+    val fromReleasePage: Boolean = false,
 )
 
 data class ReleaseAsset(val name: String, val url: String, val size: Long)

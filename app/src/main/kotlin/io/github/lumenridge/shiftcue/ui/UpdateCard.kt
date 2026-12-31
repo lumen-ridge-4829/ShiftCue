@@ -69,9 +69,9 @@ internal fun UpdateDialogs(state: UpdateState, flow: UpdateFlow) {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (release.name != release.tag) Text(release.name, style = MaterialTheme.typography.titleMedium)
                         if (release.body.isNotBlank()) Text(release.body)
-                        else if (release.apk != null) {
+                        if (release.apk != null && (release.fromReleasePage || release.body.isBlank())) {
                             TextButton(onClick = { context.browseRelease(release.htmlUrl) }) {
-                                Text("在发布页查看更新说明")
+                                Text("在发布页查看完整更新说明")
                             }
                         }
                         when {

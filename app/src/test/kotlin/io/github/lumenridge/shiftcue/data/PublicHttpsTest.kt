@@ -34,11 +34,11 @@ class PublicHttpsTest {
     private val cdn = "https://release-assets.githubusercontent.com/file"
 
     @Test fun aRateLimitedCheckFindsTheVerifiedUpdateWithoutDownloadingIt() = runBlocking {
-        for (status in listOf(403, 429)) {
+        for (status in listOf(403, 429)) for (redirect in listOf(301, 302, 303, 307, 308)) {
             val calls = mutableListOf<Stub>()
             val client = PublicReader { url ->
                 when (url.toString()) {
-                    "$releases/latest" -> Stub(url, 302, "$releases/tag/v1.1.0")
+                    "$releases/latest" -> Stub(url, redirect, "$releases/tag/v1.1.0")
                     apk, "$apk.sha256" -> Stub(url, 302, cdn)
                     else -> Stub(url, status, null)
                 }.also(calls::add)
@@ -47,10 +47,29 @@ class PublicHttpsTest {
             assertTrue(result.toString(), result is UpdateResult.Available)
             val release = (result as UpdateResult.Available).release
             assertEquals("v1.1.0", release.tag)
+            assertEquals("$releases/tag/v1.1.0", release.htmlUrl)
+            assertTrue(release.fromReleasePage)
+            assertTrue("免 API 限流通道" in release.body)
+            assertTrue("完整更新说明" in release.body)
             assertEquals(apk, release.apk?.url)
             assertEquals("$apk.sha256", release.checksum?.url)
             assertEquals(listOf("GET", "GET", "HEAD", "HEAD"), calls.map { it.requestMethod })
             assertTrue(calls.all { it.closed && !it.instanceFollowRedirects && !it.doOutput })
+        }
+    }
+
+    @Test fun rateLimitedChecksRecognizeTheCurrentVersionWithoutProbes() = runBlocking {
+        for (status in listOf(403, 429)) {
+            val client = PublicReader { url ->
+                when (url.toString()) {
+                    "$releases/latest" -> Stub(url, 302, "$releases/tag/v1.1.0%2Bbuild.3")
+                    else -> {
+                        assertEquals("api.github.com", url.host)
+                        Stub(url, status, null)
+                    }
+                }
+            }
+            assertEquals(UpdateResult.UpToDate, client.checkUpdate("1.1.0"))
         }
     }
 
@@ -61,6 +80,7 @@ class PublicHttpsTest {
         }
         val found = client.checkUpdate("1.0.0") as UpdateResult.Available
         assertEquals("更新说明", found.release.body)
+        assertFalse(found.release.fromReleasePage)
         assertEquals("api.github.com", calls.single().url.host)
     }
 
@@ -77,6 +97,11 @@ class PublicHttpsTest {
 
     @Test fun badRedirectsPreserveApiFailureWithoutFollowingOrProbing() = runBlocking {
         for (target in listOf(null, "http://github.com/x", "https://other.example.org/tag/v1.1.0",
+            "https:opaque", "$releases/tag/v1.1.0#fragment", "$releases/tag%2Fv1.1.0",
+            "$releases/tag/v1.1.0".replace("github.com", "user@github.com"),
+            "$releases/tag/v1.1.0".replace("github.com", "github.com:8443"),
+            "$releases/tag/v1.1.0".replace("github.com", "github.com.example.org"),
+            "$releases/tag/v1.1.0".replace("ShiftCue", "Shift%43ue"),
             "$releases/tag/invalid", "$releases/tag/v1.1.0?query", "$releases/tag/v1.1.0/other",
             "https://github.com/example/other/releases/tag/v1.1.0", "not a url")) {
             val client = PublicReader { url ->
@@ -88,6 +113,23 @@ class PublicHttpsTest {
             }
             val result = client.checkUpdate("1.0.0") as UpdateResult.Failure
             assertTrue("429" in result.message)
+            assertTrue("发布页" in result.message)
+        }
+    }
+
+    @Test fun bothFailuresExplainTheApiAndReleasePageProblems() = runBlocking {
+        for ((code, reason) in listOf(503 to "503", 200 to "重定向", null to "超时")) {
+            val client = PublicReader { url ->
+                if (url.host == "api.github.com") Stub(url, 403, null)
+                else {
+                    assertEquals("$releases/latest", url.toString())
+                    if (code == null) throw SocketTimeoutException()
+                    Stub(url, code, null)
+                }
+            }
+            val result = client.checkUpdate("1.0.0") as UpdateResult.Failure
+            assertTrue("403" in result.message)
+            assertTrue("发布页" in result.message && reason in result.message)
         }
     }
 
@@ -104,6 +146,8 @@ class PublicHttpsTest {
             }
             val release = (client.checkUpdate("1.0.0") as UpdateResult.Available).release
             assertEquals("$releases/tag/v1.1.0", release.htmlUrl)
+            assertTrue("免 API 限流通道" in release.body)
+            assertFalse("应用内下载" in release.body)
             assertNull(release.apk)
             assertNull(release.checksum)
         }

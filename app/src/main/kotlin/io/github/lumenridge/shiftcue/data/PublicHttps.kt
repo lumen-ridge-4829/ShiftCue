@@ -9,6 +9,7 @@ import io.github.lumenridge.shiftcue.domain.update.UpdateResult
 import io.github.lumenridge.shiftcue.domain.update.checkForUpdate
 import java.io.IOException
 import java.io.InputStream
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -32,22 +33,35 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
         val primary = checkForUpdate(installed, ::latestRelease)
         if (primary !is UpdateResult.Failure) return primary
         val current = SemanticVersion.parse(installed) ?: return primary
-        return try {
-            val tag = request("$releases/latest", "text/html") { connection, status ->
+        fun failed(reason: String) = UpdateResult.Failure("${primary.message}备用发布页$reason。")
+        val tag = try {
+            request("$releases/latest", "text/html") { connection, status ->
                 if (status !in redirects) throw HttpFailure(status)
-                val page = redirect(connection)
-                val candidate = page.path.substringAfterLast('/')
-                if (page.host != "github.com" || page.path != "/$repository/releases/tag/$candidate" ||
-                    page.rawQuery != null) throw IOException("发布页地址无效")
-                candidate
+                releaseTag(connection)
             }
-            val version = SemanticVersion.parse(tag) ?: return primary
-            if (version <= current) return UpdateResult.UpToDate
-            UpdateResult.Available(probeRelease(tag))
+        } catch (failure: HttpFailure) {
+            return if (failure.status in 200..399) failed("未返回有效的版本重定向")
+            else failed("请求失败（HTTP ${failure.status}）")
+        } catch (_: SocketTimeoutException) {
+            return failed("请求超时")
         } catch (_: IOException) {
-            // Preserve the actionable API error if the release page is also unavailable.
-            primary
+            return failed("连接失败")
+        } ?: return failed("重定向地址无效")
+        val version = SemanticVersion.parse(tag) ?: return failed("版本号无效")
+        if (version <= current) return UpdateResult.UpToDate
+        return UpdateResult.Available(probeRelease(tag))
+    }
+
+    private fun releaseTag(connection: HttpsURLConnection): String? {
+        val page = try {
+            redirect(connection)
+        } catch (_: IOException) {
+            return null
         }
+        val prefix = "/$repository/releases/tag/"
+        if (page.rawAuthority != "github.com" || page.rawQuery != null || !page.rawPath.startsWith(prefix)) return null
+        // Only a SemVer build separator may be escaped. Never decode path separators.
+        return page.rawPath.removePrefix(prefix).replace("%2B", "+", ignoreCase = true)
     }
 
     // Only offer the exact pair published by release.yml. HEAD never reads an APK body.
@@ -58,7 +72,12 @@ internal class PublicReader(private val open: (URL) -> HttpsURLConnection) {
         val apk = probe(name, url)
         val checksum = if (apk != null) probe("$name.sha256", "$url.sha256") else null
         // Never let a failed checksum probe silently downgrade to an unchecked download.
-        return Release(tag, tag, "", page, apk?.takeIf { checksum != null }, checksum)
+        val body = "已通过免 API 限流通道检测到新版本。" + if (checksum != null) {
+            "可在应用内下载并校验更新，或前往发布页查看完整更新说明。"
+        } else {
+            "可前往发布页查看完整更新说明。"
+        }
+        return Release(tag, tag, body, page, apk?.takeIf { checksum != null }, checksum, fromReleasePage = true)
     }
 
     private suspend fun probe(name: String, url: String): ReleaseAsset? = try {

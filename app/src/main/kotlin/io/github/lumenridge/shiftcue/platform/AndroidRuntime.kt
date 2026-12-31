@@ -5,6 +5,7 @@ import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.PowerManager
 import io.github.lumenridge.shiftcue.data.*
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.WorkCalendar
@@ -55,6 +56,13 @@ class AndroidRuntime(private val app: Application) : RuntimePort {
             alarms.canScheduleExactAlarms(),
             app.getSystemService(LocationManager::class.java)?.isLocationEnabled == true,
         )
+    }
+
+    // An OEM startup policy can still apply even if Android grants the battery exemption.
+    fun ignoresBatteryOptimizations(): Boolean = try {
+        app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName) == true
+    } catch (_: SecurityException) {
+        false
     }
 
     override fun ready() = health().all { it }

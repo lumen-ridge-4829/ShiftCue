@@ -3,7 +3,7 @@
 - 单模块 `:app`，包名 `io.github.lumenridge.shiftcue`，minSdk 31、compileSdk/targetSdk 36。使用 JDK 17、Android SDK 36、Gradle Wrapper 和 AGP 内置 Kotlin。Windows 用 `./gradlew.bat testDebugUnitTest lintDebug assembleDebug assembleRelease`，Linux 用 `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease`。SDK 通过 ANDROID_HOME 或不入库的 local.properties 指定。
 - 需求与边界见 [PRD](docs/prd/v1.0.md)。位置、配置、诊断和日常判定留在本机。网络入口仅限用户手动检查/下载版本与刷新公开日历，禁明文、全量包查询、无障碍、悬浮窗和系统备份。测试数据用虚构值，勿提交签名材料、个人信息、真实位置与目标应用标识。
 - ManifestTest 同时读取 AGP 的 Debug、Release 两份 `SingleArtifact.MERGED_MANIFEST`，检查依赖合并后的权限、queries 和 Release 禁调试。仅允许 PRD 第 6 节权限与 AndroidX 自有的非导出接收器签名权限。
-- 版本默认 1.0.0 (1)。PowerShell 须给完整 Gradle 参数加引号，例如 `'-PshiftcueVersionName=1.2.3-rc.1'`，否则版本号的小数点可能被拆成任务名。无签名环境时 assembleRelease 生成 unsigned APK，部分环境缺失会失败。禁止将签名输入传给 PR 工作流。
+- 版本默认 1.0.1 (2)。PowerShell 须给完整 Gradle 参数加引号，例如 `'-PshiftcueVersionName=1.2.3-rc.1'`，否则版本号的小数点可能被拆成任务名。无签名环境时 assembleRelease 生成 unsigned APK，部分环境缺失会失败。禁止将签名输入传给 PR 工作流。
 - app/proguard-rules.pro 保留清单入口、ShiftViewModel(Application, SavedStateHandle) 构造函数、JSON 模型和持久化枚举名。R8 映射位于 app/build/outputs/mapping/release/，排查崩溃请匹配同次构建的 mapping.txt。
 - release.yml 的手动入口构建所选 ref，输入的 tag 决定版本及发布目标。首个 v1.0.0 标签早于签名流水线，若替换该版附件，请在合入后选择 main 手动触发，勿移动旧标签。详见 README。
 - CI 直接调用 runner 的 sdkmanager。不要依赖 setup-android@v3 默认安装的旧 tools 包，首次 CI 报 Failed to find package 'tools'。
@@ -18,5 +18,6 @@
 - 配置 JSON 版本 2 保存 HolidayRegion 和公开 HTTPS 地址，版本 1 兼容中国大陆预设。CHINA_STATUTORY 是历史模式枚举值，实际地区取自 CalendarRules.region。文件和响应限 1 MiB，APK 单独流式下载。
 - PublicHttps 使用 10 秒连接及读取超时，手动检查稳定版优先使用 Releases API。失败时只读取本仓 releases/latest 的 Location，不自动跟随；仅对较新版本以 HEAD 检查 ShiftCue-<tag>.apk 和同名 .sha256，两者均可用才允许应用内下载。若改 release.yml 的命名，请同步 PublicHttps.kt 与 PublicHttpsTest。只有 GitHub Release 资产允许跳转到受信任的 HTTPS 资产域名。私有仓库的匿名请求可能返回 404，不配置凭据。已完成的包固定为 cacheDir/updates/ShiftCue.apk，仅以 FileProvider 只读 URI 交给系统安装器。AndroidX 的目录匹配在 Windows Host 上无法匹配反斜杠，因此本地验证编译后的 XML、越界拒绝和安装 Intent，Linux CI 还验证真实 URI。
 - `./gradlew testDebugUnitTest --tests '*UiSmokeTest'` 在 Robolectric API 34 验证首启拦截、Activity 重建、320dp/1.5 倍字号和 840dp 夜间横屏。首跑需要 Maven Central 的测试运行时，依赖不进入 APK。
+- 电池优化豁免只在前台刷新展示，通过 PowerManager.isIgnoringBatteryOptimizations 读取，不能追加到 AndroidRuntime.health() 的五项必选条件。后台位置必须在精确位置获准后单独请求，未弹窗时回落应用信息。权限回归可运行 `./gradlew.bat testDebugUnitTest --tests '*PermissionHealth*'`。
 - 渠道创建仍申请 IMPORTANCE_HIGH。#19 的荣耀 API 37 实测新装用户未改设置时系统也会返回 IMPORTANCE_DEFAULT。通知是否可用只看运行时授权、应用总通知和渠道是否关闭，声音与横幅仅作建议。总开关检查两条提醒渠道，单次发送只检查对应渠道；首页和诊断共用恢复到前台时获取的 NotificationHealth。
 - #20 的单日例外类型表单在 390dp Robolectric 环境会在 320 和 390 两种宽度间反复测量。保留关闭平台默认宽度和 24dp 水平留白。例外类型表和备注表的草稿必须使用不同的字段标识，两张空表初始文本相同，重建时曾导致 DayException 被读作 String。回归用 `./gradlew.bat testDebugUnitTest --tests '*ExceptionDialogTest' --tests '*NotificationChannelTest' --tests '*ChannelUiTest'`。

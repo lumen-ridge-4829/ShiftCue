@@ -33,7 +33,6 @@ import io.github.lumenridge.shiftcue.domain.calendar.DayException
 import io.github.lumenridge.shiftcue.domain.calendar.DayStatus
 import io.github.lumenridge.shiftcue.domain.calendar.WorkCalendar
 import io.github.lumenridge.shiftcue.domain.due
-import io.github.lumenridge.shiftcue.platform.NotificationHealth
 import io.github.lumenridge.shiftcue.runtime.Delivery
 import io.github.lumenridge.shiftcue.runtime.RunState
 import io.github.lumenridge.shiftcue.runtime.nextWindow
@@ -56,8 +55,8 @@ fun HomeScreen(
     config: ShiftCueConfig,
     state: RunState,
     calendar: WorkCalendar,
-    health: List<Boolean>,
-    notifications: NotificationHealth?,
+    permissions: PermissionHealth,
+    backgroundRequested: Boolean,
     dirty: Boolean,
     missingTarget: Boolean,
     lastWarning: String?,
@@ -71,7 +70,7 @@ fun HomeScreen(
 ) {
     val now = currentTime()
     val today = now.toLocalDate()
-    val ready = (0..4).all { health.getOrNull(it) == true }
+    val ready = permissions.checks.all { it }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var guide by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +113,7 @@ fun HomeScreen(
             DepartureCard(displayState, config.rules, now, canCorrect) { editingDay = today.toString() }
         }
         item {
-            HealthCard(health, notifications, highlight, displayState.enabled && !ready, lastWarning, onPermission)
+            HealthCard(permissions, backgroundRequested, highlight, displayState.enabled && !ready, lastWarning, onPermission)
         }
         item {
             SectionCard("快捷诊断与测试") {
@@ -449,18 +448,19 @@ private val checks = listOf(
     "通知与提醒渠道" to "允许应用发送通知，并开启上班和下班提醒渠道。",
     "精确闹钟" to "在系统设置中重新允许“闹钟和提醒”后，请返回本应用一次，立即恢复闹钟。部分机型未开启自启动时会拦截后台广播。",
     "系统定位开关" to "开启设备定位后才能获取位置。",
-    "电池优化 / 后台运行（建议）" to "请在系统“电池优化 / 应用启动管理”中将本应用设为“无限制”，允许自启动与后台活动，减少开机或权限恢复广播被拦截的情况。",
 )
 
 @Composable
 private fun HealthCard(
-    health: List<Boolean>,
-    notifications: NotificationHealth?,
+    permissions: PermissionHealth,
+    backgroundRequested: Boolean,
     highlight: Boolean,
     paused: Boolean,
     lastWarning: String?,
     onPermission: (Int) -> Unit,
 ) {
+    val health = permissions.checks
+    val notifications = permissions.notifications
     val missing = (0..3).count { health.getOrNull(it) != true }
     val locationOff = health.getOrNull(4) != true
     val border = if (highlight || paused) {
@@ -481,26 +481,40 @@ private fun HealthCard(
                 if (locationOff) StatusPill("系统定位已关闭", Tone.ERROR)
             }
             checks.forEachIndexed { index, (name, purpose) ->
-                val granted = if (index == 5) null else health.getOrNull(index) == true
-                CheckRow(name, purpose, granted) { onPermission(index) }
+                val action = permissions.action(index, backgroundRequested)
+                val hint = if (index == 1 && action != HealthAction.REVIEW) {
+                    "$purpose 请在位置信息中选择“始终允许”。"
+                } else purpose
+                CheckRow(name, hint, action) { onPermission(index) }
                 if (index == 2 && notifications?.appEnabled == true) {
                     ChannelAdvice(notifications.arrival)
                     ChannelAdvice(notifications.departure)
                 }
             }
+            CheckRow(
+                "电池优化 / 后台运行（建议）",
+                if (permissions.batteryExempt) {
+                    "已忽略系统电池优化。如为国产 ROM，请另行确认“应用启动管理”中的自启动与后台活动已开启。"
+                } else {
+                    "请在系统“电池优化 / 应用启动管理”中将本应用设为“无限制”，允许自启动与后台活动，减少开机或权限恢复广播被拦截的情况。"
+                },
+                action = permissions.action(5),
+            ) { onPermission(5) }
         }
     }
 }
 
 @Composable
-private fun CheckRow(name: String, purpose: String, granted: Boolean?, onClick: () -> Unit) {
+private fun CheckRow(name: String, purpose: String, action: HealthAction, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val extended = LocalExtendedColors.current
-    val missing = granted == false
-    val status = when (granted) {
-        true -> "已就绪"
-        false -> "未就绪"
-        null -> "可选建议"
+    val ready = action == HealthAction.REVIEW
+    val advisory = action == HealthAction.CHECK
+    val missing = !ready && !advisory
+    val status = when {
+        ready -> "已就绪"
+        advisory -> "可选建议"
+        else -> "未就绪"
     }
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -512,16 +526,16 @@ private fun CheckRow(name: String, purpose: String, granted: Boolean?, onClick: 
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Icon(
-                when (granted) {
-                    true -> Icons.Outlined.CheckCircle
-                    false -> Icons.Outlined.Warning
-                    null -> Icons.Outlined.Info
+                when {
+                    ready -> Icons.Outlined.CheckCircle
+                    advisory -> Icons.Outlined.Info
+                    else -> Icons.Outlined.Warning
                 },
                 contentDescription = null,
-                tint = when (granted) {
-                    true -> extended.success
-                    false -> colors.onErrorContainer
-                    null -> extended.info
+                tint = when {
+                    ready -> extended.success
+                    advisory -> extended.info
+                    else -> colors.onErrorContainer
                 },
                 modifier = Modifier.size(20.dp),
             )
@@ -532,15 +546,19 @@ private fun CheckRow(name: String, purpose: String, granted: Boolean?, onClick: 
                 Text(if (missing) "$name · 未就绪" else name, style = MaterialTheme.typography.titleSmall)
                 Text(purpose, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(
-                onClick = onClick,
-                modifier = Modifier.semantics { contentDescription = "检查$name" },
-                contentPadding = PaddingValues(horizontal = Space.xs),
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = if (missing) colors.onErrorContainer else colors.primary,
-                ),
-            ) {
-                Text(if (granted == null) "去检查" else "去设置")
+            val button = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "检查$name" }
+            val padding = PaddingValues(horizontal = Space.xs)
+            if (ready) {
+                TextButton(
+                    onClick = onClick,
+                    modifier = button,
+                    contentPadding = padding,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                ) { Text(action.label) }
+            } else {
+                FilledTonalButton(onClick = onClick, modifier = button, contentPadding = padding) {
+                    Text(action.label)
+                }
             }
         }
     }
