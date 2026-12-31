@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +47,7 @@ import io.github.lumenridge.shiftcue.domain.due
 import io.github.lumenridge.shiftcue.domain.validPackageName
 import io.github.lumenridge.shiftcue.platform.LaunchableApp
 import io.github.lumenridge.shiftcue.ui.theme.LocalExtendedColors
+import io.github.lumenridge.shiftcue.ui.theme.ShiftCueSpacing
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -176,11 +178,13 @@ fun LinkScreen(
 
 @Composable
 private fun TargetSummary(target: String?, app: LaunchableApp?) {
-    val colors = LocalExtendedColors.current
+    val density = LocalDensity.current
+    val stacked = density.fontScale >= 1.3f ||
+        LocalWindowInfo.current.containerSize.width < with(density) { 340.dp.roundToPx() }
     val missing = target != null && app == null
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ShiftCueSpacing.sm),
     ) {
         LauncherIcon(target)
         Column(Modifier.weight(1f)) {
@@ -198,32 +202,42 @@ private fun TargetSummary(target: String?, app: LaunchableApp?) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (stacked) {
+                Spacer(Modifier.height(ShiftCueSpacing.xs))
+                TargetBadge(target, missing)
+            }
         }
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = when {
-                missing -> MaterialTheme.colorScheme.errorContainer
-                target == null -> colors.infoContainer
-                else -> colors.successContainer
-            },
-            contentColor = when {
-                missing -> MaterialTheme.colorScheme.onErrorContainer
-                target == null -> colors.onInfoContainer
-                else -> colors.onSuccessContainer
-            },
-        ) {
-            Text(
-                stringResource(
-                    when {
-                        missing -> R.string.place_link_uninstalled
-                        target == null -> R.string.place_link_reminder_only
-                        else -> R.string.place_link_installed
-                    },
-                ),
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+        if (!stacked) TargetBadge(target, missing)
+    }
+}
+
+@Composable
+private fun TargetBadge(target: String?, missing: Boolean) {
+    val colors = LocalExtendedColors.current
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = when {
+            missing -> MaterialTheme.colorScheme.errorContainer
+            target == null -> colors.infoContainer
+            else -> colors.successContainer
+        },
+        contentColor = when {
+            missing -> MaterialTheme.colorScheme.onErrorContainer
+            target == null -> colors.onInfoContainer
+            else -> colors.onSuccessContainer
+        },
+    ) {
+        Text(
+            stringResource(
+                when {
+                    missing -> R.string.place_link_uninstalled
+                    target == null -> R.string.place_link_reminder_only
+                    else -> R.string.place_link_installed
+                },
+            ),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }
 
