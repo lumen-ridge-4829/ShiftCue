@@ -1,6 +1,8 @@
 package io.github.lumenridge.shiftcue.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.lumenridge.shiftcue.runtime.*
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
@@ -19,7 +21,7 @@ import org.junit.rules.TemporaryFolder
 class RunStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private suspend fun open(block: suspend (RunStore) -> Unit) {
+    private suspend fun open(legacy: String? = null, block: suspend (RunStore) -> Unit) {
         val job = Job()
         // Windows File.renameTo cannot replace an existing file. Okio uses an atomic move.
         val store = PreferenceDataStoreFactory.create(
@@ -28,7 +30,43 @@ class RunStoreTest {
             },
             scope = CoroutineScope(Dispatchers.IO + job),
         )
-        try { block(RunStore(store)) } finally { job.cancelAndJoin() }
+        try {
+            if (legacy != null) store.edit { it[stringPreferencesKey("events")] = legacy }
+            block(RunStore(store))
+        } finally { job.cancelAndJoin() }
+    }
+
+    @Test fun newAndLegacyEventsRetainCategoriesAcrossRestart() = runBlocking {
+        val old = listOf(
+            "01-05 09:01:00 异常 · 定位或提醒权限失效，已暂停监听",
+            "01-05 09:00:03 定位 · 已提交到岗提醒",
+            "01-05 09:00:02 调度 · 已按当前时区重排",
+            "01-05 09:00:01 定位监听异常，已停止",
+            "01-05 09:00:00 unrecognized",
+        )
+        open(old.joinToString("\n")) { store ->
+            store.log(LogEvent.ARRIVAL_SUBMITTED)
+            store.log(LogEvent.DEPARTURE_SUBMITTED)
+            store.log(LogEvent.DELIVERY_UNCERTAIN)
+        }
+        open { store ->
+            val logs = store.logs.first()
+            assertEquals(
+                listOf(LogCategory.ERROR, LogCategory.SCHEDULE, LogCategory.LOCATION, LogCategory.ERROR,
+                    LogCategory.LOCATION, LogCategory.SCHEDULE, LogCategory.ERROR, LogCategory.OTHER),
+                logs.map { it.category },
+            )
+        }
+    }
+
+    @Test fun addingToAFullLegacyLogEvictsOnlyTheOldestLine() = runBlocking {
+        open((1..100).joinToString("\n") { "old-$it" }) { store ->
+            store.log(LogEvent.CHECKING_WINDOW)
+            val logs = store.logs.first()
+            assertEquals(100, logs.size)
+            assertEquals(LogCategory.LOCATION, logs.first().category)
+            assertEquals(LegacyLog("old-99"), logs.last())
+        }
     }
 
     @Test fun clearingDiagnosticsPreservesDurableReservationAndManualStart() = runBlocking {
@@ -37,7 +75,7 @@ class RunStoreTest {
         val state = RunState(true, Delivery(today, at, false), null, Start(today, at, true))
         open { store ->
             store.save(state)
-            store.log("定位 · 已启动")
+            store.log(LogEvent.CHECKING_WINDOW)
             assertEquals(1, store.logs.first().size)
             store.clearLogs()
         }

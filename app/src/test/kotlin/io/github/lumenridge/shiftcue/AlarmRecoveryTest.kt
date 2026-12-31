@@ -11,6 +11,7 @@ import io.github.lumenridge.shiftcue.domain.RuleProfile
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarRules
 import io.github.lumenridge.shiftcue.domain.calendar.WorkCalendar
+import io.github.lumenridge.shiftcue.platform.AppLanguages
 import io.github.lumenridge.shiftcue.platform.ReminderNotifications
 import io.github.lumenridge.shiftcue.platform.ShiftApplication
 import io.github.lumenridge.shiftcue.runtime.*
@@ -42,7 +43,7 @@ class AlarmRecoveryTest {
             place = PlaceProfile(latitude = 0.0, longitude = 0.0),
             rules = RuleProfile(calendar = CalendarRules(weekdays = DayOfWeek.values().toSet())),
         )
-        private var saved = RunState(
+        var saved = RunState(
             enabled = true,
             start = Start(day, day.atTime(10, 44).atZone(zone).toInstant(), manual = true),
         )
@@ -55,7 +56,7 @@ class AlarmRecoveryTest {
                 override suspend fun calendar() = WorkCalendar(settings.rules.calendar)
                 override suspend fun read() = saved
                 override suspend fun write(value: RunState) { saved = value }
-                override suspend fun log(message: String) {}
+                override suspend fun log(event: LogEvent) {}
                 override fun alarm(kind: Alarm, time: ZonedDateTime?) {
                     port.alarm(kind, time)
                     if (kind == Alarm.DUE) scheduled.trySend(Unit)
@@ -66,6 +67,39 @@ class AlarmRecoveryTest {
                 }
             }
             ShiftRuntime(storage) { now }
+        }
+    }
+
+    @Test fun languageChangeRetainsReservationAndTheThreeAlarmTimes() {
+        val app = RuntimeEnvironment.getApplication() as TestApp
+        val alarms = requireNotNull(app.getSystemService(AlarmManager::class.java))
+        val notices = requireNotNull(app.getSystemService(NotificationManager::class.java))
+        shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION, POST_NOTIFICATIONS)
+        shadowOf(notices).setNotificationsEnabled(true)
+        shadowOf(requireNotNull(app.getSystemService(LocationManager::class.java))).setLocationEnabled(true)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val before = app.saved.copy(
+            arrival = Delivery(app.now.toLocalDate(), app.now.minusHours(10).toInstant(), submitted = false),
+        )
+        app.saved = before
+        @Suppress("DEPRECATION")
+        fun pending() = shadowOf(alarms).scheduledAlarms.associate {
+            shadowOf(it.operation).savedIntent.action to it.triggerAtMs
+        }
+        fun awaitSchedule() = runBlocking { withTimeout(10_000) { app.scheduled.receive() } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitSchedule()
+            val original = pending()
+            assertEquals(setOf("START", "END", "DUE"), original.keys)
+            scenario.onActivity { activity ->
+                AppLanguages.select(activity, "ja") { assertTrue(it) }
+                assertEquals("ja", AppLanguages.selection(activity))
+            }
+            scenario.recreate()
+            awaitSchedule()
+            assertEquals(original, pending())
+            assertEquals(before, app.saved)
+            assertTrue(notices.activeNotifications.isEmpty())
         }
     }
 

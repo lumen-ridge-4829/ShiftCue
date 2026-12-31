@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notices_channel_monitor">出勤検知サービス（サイレント）</string>
+    <string name="notices_channel_monitor_description">勤務地への到着を確認している間に表示します。</string>
+    <string name="notices_channel_arrival">出勤リマインダー</string>
+    <string name="notices_channel_arrival_description">勤務地に着いたことをお知らせします。</string>
+    <string name="notices_channel_departure">退勤リマインダー</string>
+    <string name="notices_channel_departure_description">設定した退勤条件を満たしたことをお知らせします。</string>
+
+    <string name="notices_default_place">設定した勤務地</string>
+    <string name="notices_monitor_title">勤務地への到着を確認中</string>
+    <string name="notices_monitor_body">勤務地への到着を待っています。確認時間が終わると自動で停止します。</string>
+    <string name="notices_monitor_body_window">「%1$s」への到着を待っています（%2$s に自動終了）。</string>
+    <string name="notices_arrival_title">「%1$s」に到着しました</string>
+    <string name="notices_departure_title">退勤できる時間になりました</string>
+    <string name="notices_open_home">タップしてホームに戻る</string>
+    <string name="notices_open_target">タップして選択したアプリを開く</string>
+    <string name="notices_open_home_start_timer">タップしてホームに戻り、退勤までの計測を開始</string>
+    <string name="notices_open_target_start_timer">タップして選択したアプリを開き、退勤までの計測を開始</string>
+    <string name="notices_departure_body">今日の勤務時間が %1$s に達しました。%2$s</string>
+    <string name="notices_departure_body_floor">今日の勤務時間が %1$s に達しました（退勤は %2$s 以降）。%3$s</string>
+    <plurals name="notices_hours">
+        <item quantity="other">%1$d時間</item>
+    </plurals>
+    <plurals name="notices_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <string name="notices_hours_and_minutes">%1$s%2$s</string>
+
+    <string name="notices_test_arrival_title">[テスト] 出勤リマインダー</string>
+    <string name="notices_test_arrival_body">通知のテストです。出勤の通知済み記録や退勤までの計測には影響しません。</string>
+    <string name="notices_test_departure_title">[テスト] 退勤リマインダー</string>
+    <string name="notices_test_departure_body">通知のテストです。退勤までの計測には影響しません。</string>
+
+    <string name="notices_error_expired">日付が変わったため、このリマインダーは期限切れです。</string>
+    <string name="notices_error_permission">リマインダーを受け取るには通知を許可してください。</string>
+    <string name="notices_error_channel">このリマインダーの通知カテゴリを有効にしてください。</string>
+    <string name="notices_error_record_arrival">退勤までの計測を開始できませんでした。ホームで今日の状態を確認してください。</string>
+    <string name="notices_error_read_config">リマインダー設定を読み込めませんでした。ホームで設定を確認してください。</string>
+    <string name="notices_error_target_missing">選択したアプリが見つかりません。設定で選び直してください。</string>
+</resources>

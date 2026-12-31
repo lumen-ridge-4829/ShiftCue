@@ -7,7 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.res.stringResource
+import io.github.lumenridge.shiftcue.platform.AppLanguages
+import io.github.lumenridge.shiftcue.runtime.LogCategory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,14 +29,19 @@ import io.github.lumenridge.shiftcue.ui.*
 import io.github.lumenridge.shiftcue.ui.theme.ShiftCueTheme
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val model by viewModels<ShiftViewModel>()
     private var homeRequest by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ShiftCueTheme { DashboardContent() } }
+        setContent {
+            ShiftCueTheme {
+                val ready by AppLanguages.ready.collectAsStateWithLifecycle()
+                if (ready) DashboardContent()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -64,7 +72,7 @@ class MainActivity : ComponentActivity() {
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
-        LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it) } }
+        LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it.resolve(this@MainActivity)) } }
 
         val export = rememberLauncherForActivityResult(CreateDocument("application/json")) {
             it?.let(model::exportConfig)
@@ -78,12 +86,12 @@ class MainActivity : ComponentActivity() {
         var askedBackground by rememberSaveable { mutableStateOf(false) }
         val packageUri = Uri.fromParts("package", packageName, null)
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
-        val locationHint = "请在“权限 → 位置信息”中选择“始终允许”"
+        val locationHint = getString(R.string.background_hint)
 
         fun backgroundDetails() {
             runCatching { startActivity(details) }
                 .onSuccess { message(locationHint) }
-                .onFailure { message("请从系统设置打开本应用，选择“权限 → 位置信息 → 始终允许”") }
+                .onFailure { message(getString(R.string.background_manual)) }
         }
 
         val background = rememberLauncherForActivityResult(RequestPermission()) { granted ->
@@ -121,13 +129,13 @@ class MainActivity : ComponentActivity() {
                 else -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             }
             runCatching { startActivity(target) }.recoverCatching { startActivity(details) }
-                .onFailure { message("请从系统设置打开应用权限页") }
+                .onFailure { message(getString(R.string.permissions_manual)) }
         }
 
         val data = state
         if (data == null || failed) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (failed) Button(onClick = model::retry) { Text("读取失败，点击重试") }
+                if (failed) Button(onClick = model::retry) { Text(stringResource(R.string.load_retry)) }
                 else CircularProgressIndicator()
             }
             return
@@ -139,7 +147,7 @@ class MainActivity : ComponentActivity() {
                     config, data.state, WorkCalendar(config.rules.calendar, data.catalog[config.rules.calendar.region]?.pack),
                     permissions, askedBackground, dirty, config.targetAppPackage != null &&
                         apps?.none { it.packageName == config.targetAppPackage } == true,
-                    data.logs.firstOrNull { "异常" in it }, model::toggle, model::correct, ::permission,
+                    data.logs.firstOrNull { it.category == LogCategory.ERROR }?.resolve(this), model::toggle, model::correct, ::permission,
                     onOpen = { TargetApps.open(this, config.targetAppPackage) },
                     onPlace = { tab = 1 }, onLink = { tab = 3 },
                     onDiagnostics = { focusNotifications = it; tab = 4 },
@@ -161,7 +169,8 @@ class MainActivity : ComponentActivity() {
                     onExport = { export.launch("ShiftCue.json") },
                     onImport = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     onCalendar = ::pickCalendar,
-                    error = importError,
+                    error = importError?.resolve(this),
+                    onLanguage = model::selectLanguage,
                 )
             }
         }

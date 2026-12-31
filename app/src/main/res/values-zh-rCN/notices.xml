@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notices_channel_monitor">上班监听服务（静音）</string>
+    <string name="notices_channel_monitor_description">显示正在监听是否到达上班地点。</string>
+    <string name="notices_channel_arrival">上班到岗提醒</string>
+    <string name="notices_channel_arrival_description">到达上班地点时提醒。</string>
+    <string name="notices_channel_departure">下班到点提醒</string>
+    <string name="notices_channel_departure_description">达到设定工时和下班时间条件时提醒。</string>
+
+    <string name="notices_default_place">设定地点</string>
+    <string name="notices_monitor_title">上班位置监听中</string>
+    <string name="notices_monitor_body">正在等待到达设定地点，监听窗口结束时自动停止</string>
+    <string name="notices_monitor_body_window">正在等待到达「%1$s」（%2$s 自动结束）</string>
+    <string name="notices_arrival_title">已到达「%1$s」</string>
+    <string name="notices_departure_title">已满工时，可以下班啦</string>
+    <string name="notices_open_home">点击返回首页</string>
+    <string name="notices_open_target">点击打开目标应用</string>
+    <string name="notices_open_home_start_timer">点击返回首页并开始下班计时</string>
+    <string name="notices_open_target_start_timer">点击打开目标应用并开始下班计时</string>
+    <string name="notices_departure_body">今日已满%1$s，%2$s</string>
+    <string name="notices_departure_body_floor">今日已满%1$s（不早于 %2$s），%3$s</string>
+    <plurals name="notices_hours">
+        <item quantity="other">%1$d小时</item>
+    </plurals>
+    <plurals name="notices_minutes">
+        <item quantity="other">%1$d分钟</item>
+    </plurals>
+    <string name="notices_hours_and_minutes">%1$s%2$s</string>
+
+    <string name="notices_test_arrival_title">[测试] 上班到岗提醒</string>
+    <string name="notices_test_arrival_body">仅测试通知效果，不计入正式去重与下班计时</string>
+    <string name="notices_test_departure_title">[测试] 下班提醒</string>
+    <string name="notices_test_departure_body">仅测试通知效果，不影响正式下班倒计时</string>
+
+    <string name="notices_error_expired">提醒已跨日过期</string>
+    <string name="notices_error_permission">请先开启通知权限</string>
+    <string name="notices_error_channel">请先开启对应的提醒渠道</string>
+    <string name="notices_error_record_arrival">到岗计时处理失败，请在首页核对今日状态</string>
+    <string name="notices_error_read_config">无法读取提醒配置，请在首页检查</string>
+    <string name="notices_error_target_missing">未找到所选应用，请重新配置</string>
+</resources>

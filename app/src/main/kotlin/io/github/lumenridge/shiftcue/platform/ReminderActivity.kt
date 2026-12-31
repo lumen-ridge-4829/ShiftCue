@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import io.github.lumenridge.shiftcue.MainActivity
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.data.ConfigStore
 import io.github.lumenridge.shiftcue.data.shiftStore
 import java.time.LocalDate
@@ -41,6 +42,7 @@ class ReminderActivity : Activity() {
         val app = applicationContext
         opening = scope.launch {
             try {
+                AppLanguages.awaitReady()
                 val config = withContext(Dispatchers.IO) { ConfigStore(app.shiftStore).config.first() }
                 // Configuration changes and the lock screen may interrupt the read. Only
                 // hand off to another activity while this tap is foreground and current.
@@ -54,11 +56,12 @@ class ReminderActivity : Activity() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                val localized = AppLanguages.localized(app)
                 if (handled) {
-                    Toast.makeText(app, "到岗计时处理失败，请在首页核对今日状态", Toast.LENGTH_LONG).show()
+                    Toast.makeText(localized, R.string.notices_error_record_arrival, Toast.LENGTH_LONG).show()
                 } else {
                     handled = true
-                    Toast.makeText(app, "无法读取提醒配置，请在首页检查", Toast.LENGTH_LONG).show()
+                    Toast.makeText(localized, R.string.notices_error_read_config, Toast.LENGTH_LONG).show()
                     startActivity(Intent(this@ReminderActivity, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }

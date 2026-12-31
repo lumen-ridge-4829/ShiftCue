@@ -16,13 +16,13 @@ internal object UpdateInstaller {
 
     suspend fun installIntent(context: Context): Intent = withContext(Dispatchers.IO) {
         val file = ApkDownloader(context.cacheDir).readyFile
-        check(file.isFile)
+        check(file.isFile) { "Update APK is missing" }
         @Suppress("DEPRECATION")
         val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
         // The system installer performs the signature and upgrade checks.
         if (archive?.packageName != context.packageName) {
             file.delete()
-            error("安装包与当前应用不匹配")
+            error("Update APK package does not match the current app")
         }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".updates", file)
         viewApk(uri)

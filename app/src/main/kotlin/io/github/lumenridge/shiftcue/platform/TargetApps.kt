@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
 import io.github.lumenridge.shiftcue.MainActivity
+import io.github.lumenridge.shiftcue.R
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,8 +64,9 @@ object TargetApps {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 activity.startActivity(home)
             },
-            showMissing = { message ->
-                Toast.makeText(activity.applicationContext, message, Toast.LENGTH_LONG).show()
+            showMissing = {
+                val localized = AppLanguages.localized(activity.applicationContext)
+                Toast.makeText(localized, R.string.notices_error_target_missing, Toast.LENGTH_LONG).show()
             },
         )
 
@@ -90,10 +92,10 @@ object TargetApps {
         packageName: String?,
         tryLaunch: (String) -> Boolean,
         openHome: () -> Unit,
-        showMissing: (String) -> Unit,
+        showMissing: () -> Unit,
     ): Boolean {
         if (packageName != null && tryLaunch(packageName)) return true
-        if (packageName != null) showMissing("未找到所选应用，请重新配置")
+        if (packageName != null) showMissing()
         openHome()
         return packageName == null
     }

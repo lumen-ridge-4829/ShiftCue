@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val releaseName = providers.gradleProperty("shiftcueVersionName").getOrElse("1.0.1")
-val releaseCode = providers.gradleProperty("shiftcueVersionCode").getOrElse("2").toInt()
+val releaseName = providers.gradleProperty("shiftcueVersionName").getOrElse("1.1.0")
+val releaseCode = providers.gradleProperty("shiftcueVersionCode").getOrElse("3").toInt()
 require(releaseCode in 1..2_100_000_000) { "Invalid shiftcueVersionCode" }
 require(releaseName.isNotBlank()) { "Empty shiftcueVersionName" }
 
@@ -26,6 +26,9 @@ if (signRelease) {
 android {
     namespace = "io.github.lumenridge.shiftcue"
     compileSdk = 36
+    // Keep dependency locales from winning over the user's next supported choice.
+    androidResources.localeFilters += setOf("en", "zh-rCN", "ja")
+    bundle.language.enableSplit = false
     defaultConfig {
         applicationId = namespace
         minSdk = 31
@@ -84,6 +87,7 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.material3:material3:1.4.0")
     implementation("androidx.datastore:datastore-preferences:1.2.1")

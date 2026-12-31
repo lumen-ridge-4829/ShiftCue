@@ -27,7 +27,7 @@ interface RuntimePort {
     fun stop()
     fun notify(config: ShiftCueConfig, day: LocalDate, offDuty: Boolean)
     fun cancelNotices()
-    suspend fun log(message: String)
+    suspend fun log(event: LogEvent)
 }
 
 fun nextWindow(now: ZonedDateTime, rules: RuleProfile, calendar: WorkCalendar, state: RunState): ZonedDateTime? {

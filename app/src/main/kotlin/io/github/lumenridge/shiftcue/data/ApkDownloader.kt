@@ -19,7 +19,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class DownloadFailure(val reason: String) : IOException(reason)
+enum class DownloadError {
+    MISSING_APK, CHECKSUM_MISMATCH, CHECKSUM_UNREADABLE, CHECKSUM_MISSING,
+    CHECKSUM_TOO_LARGE, FILE_TOO_LARGE, FILE_INCOMPLETE,
+}
+
+class DownloadFailure(val reason: DownloadError) : IOException(reason.name)
 
 // Activity recreation can start a new request while the old one is still unwinding.
 private val downloadLock = Mutex()
@@ -34,7 +39,7 @@ class ApkDownloader(
 
     suspend fun download(release: Release, onProgress: (Long, Long) -> Unit): File = withContext(Dispatchers.IO) {
         downloadLock.withLock {
-            val apk = release.apk ?: throw DownloadFailure("此版本未提供 APK")
+            val apk = release.apk ?: throw DownloadFailure(DownloadError.MISSING_APK)
             Files.createDirectories(directory.toPath())
             Files.deleteIfExists(partial.toPath())
             try {
@@ -48,7 +53,7 @@ class ApkDownloader(
                     }
                 }
                 if (digest != null && digest.digest().toHexString() != expected) {
-                    throw DownloadFailure("APK 的 SHA-256 校验失败，请重新下载")
+                    throw DownloadFailure(DownloadError.CHECKSUM_MISMATCH)
                 }
                 currentCoroutineContext().ensureActive()
                 Files.move(partial.toPath(), readyFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
@@ -65,9 +70,9 @@ class ApkDownloader(
         val text = try {
             output.toByteArray().decodeToString(throwOnInvalidSequence = true)
         } catch (_: CharacterCodingException) {
-            throw DownloadFailure("无法读取 SHA-256 校验文件")
+            throw DownloadFailure(DownloadError.CHECKSUM_UNREADABLE)
         }
-        return checksumForApk(text, apkName) ?: throw DownloadFailure("未找到此 APK 的有效 SHA-256 校验值")
+        return checksumForApk(text, apkName) ?: throw DownloadFailure(DownloadError.CHECKSUM_MISSING)
     }
 
     private suspend fun transfer(
@@ -85,11 +90,13 @@ class ApkDownloader(
                 context.ensureActive()
                 if (count < 0) break
                 received += count
-                if (received > limit) throw DownloadFailure("校验文件超过 1 MiB")
-                if (file.size > 0 && received > file.size) throw DownloadFailure("下载文件超过声明大小")
+                if (received > limit) throw DownloadFailure(DownloadError.CHECKSUM_TOO_LARGE)
+                if (file.size > 0 && received > file.size) throw DownloadFailure(DownloadError.FILE_TOO_LARGE)
                 consume(buffer, count, received)
             }
         }
-        if (received == 0L || (file.size > 0 && received != file.size)) throw DownloadFailure("下载文件不完整")
+        if (received == 0L || (file.size > 0 && received != file.size)) {
+            throw DownloadFailure(DownloadError.FILE_INCOMPLETE)
+        }
     }
 }

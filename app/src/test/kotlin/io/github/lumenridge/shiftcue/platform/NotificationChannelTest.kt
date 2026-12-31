@@ -1,6 +1,7 @@
 package io.github.lumenridge.shiftcue.platform
 
 import android.Manifest.permission.*
+import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.NotificationManager.*
@@ -23,9 +24,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class NotificationChannelTest {
-    private val app = RuntimeEnvironment.getApplication() as ShiftApplication
+    // Set up the simulated OS before the first channel registration, as on an upgrade.
+    private val app = RuntimeEnvironment.getApplication()
+    private val runtime = AndroidRuntime(app)
     private val manager = requireNotNull(app.getSystemService(NotificationManager::class.java))
     private val config = ShiftCueConfig(place = PlaceProfile(latitude = 0.0, longitude = 0.0))
 
@@ -52,14 +55,14 @@ class NotificationChannelTest {
     private suspend fun enable() {
         // Keep Android's real permission/channel checks; isolate persistence and alarm side effects.
         var saved = RunState()
-        val port = object : RuntimePort by app.port {
+        val port = object : RuntimePort by runtime {
             override suspend fun config() = config
             override suspend fun calendar() = WorkCalendar()
             override suspend fun read() = saved
             override suspend fun write(value: RunState) { saved = value }
             override fun alarm(kind: Alarm, time: ZonedDateTime?) {}
             override fun stop() {}
-            override suspend fun log(message: String) {}
+            override suspend fun log(event: LogEvent) {}
         }
         ShiftRuntime(port).enable()
         assertTrue(saved.enabled)
@@ -85,7 +88,7 @@ class NotificationChannelTest {
     @Test fun defaultImportanceAllowsMasterSwitch() = runBlocking {
         channels(IMPORTANCE_DEFAULT)
         assertEquals(IMPORTANCE_DEFAULT, manager.getNotificationChannel(ReminderNotifications.ARRIVAL).importance)
-        assertEquals(listOf(true, true, true, true, true), app.port.health())
+        assertEquals(listOf(true, true, true, true, true), runtime.health())
         assertTrue(ReminderNotifications.health(app).arrival.suggestAdjustment)
         enable()
     }
@@ -110,7 +113,7 @@ class NotificationChannelTest {
 
     @Test fun disabledChannelBlocksEnablingAndItsOwnPostsOnly() = runBlocking {
         channels(IMPORTANCE_NONE, IMPORTANCE_DEFAULT)
-        assertFalse(app.port.health()[2])
+        assertFalse(runtime.health()[2])
         assertTrue(runCatching { enable() }.exceptionOrNull() is IllegalStateException)
         for (test in listOf(false, true)) {
             assertThrows(IllegalStateException::class.java) { send(false, test) }

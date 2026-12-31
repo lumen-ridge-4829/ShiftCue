@@ -56,23 +56,52 @@ object ReminderNotifications {
     private fun manager(context: Context) = checkNotNull(context.getSystemService(NotificationManager::class.java))
 
     fun createChannels(context: Context) {
-        val monitor = NotificationChannel(MONITOR, "后台监听状态", NotificationManager.IMPORTANCE_LOW).apply {
+        val localized = AppLanguages.localized(context)
+        val notifications = manager(context)
+
+        fun update(
+            id: String,
+            nameRes: Int,
+            descriptionRes: Int,
+            importance: Int,
+            configureNew: NotificationChannel.() -> Unit,
+        ): NotificationChannel? {
+            val name = localized.getString(nameRes)
+            val description = localized.getString(descriptionRes)
+            val existing = notifications.getNotificationChannel(id)
+            if (existing != null && existing.name == name && existing.description == description) return null
+            // Apply defaults only on first creation. Language changes update the existing channel metadata.
+            return (existing ?: NotificationChannel(id, name, importance).apply(configureNew)).apply {
+                setName(name)
+                setDescription(description)
+            }
+        }
+
+        val monitor = update(
+            MONITOR,
+            R.string.notices_channel_monitor,
+            R.string.notices_channel_monitor_description,
+            NotificationManager.IMPORTANCE_LOW,
+        ) {
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
         }
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        fun alert(id: String, name: String) =
-            NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+        fun alert(id: String, nameRes: Int, descriptionRes: Int) =
+            update(id, nameRes, descriptionRes, NotificationManager.IMPORTANCE_HIGH) {
+                val attributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
                 setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), attributes)
                 enableVibration(true)
             }
-        manager(context).createNotificationChannels(
-            listOf(monitor, alert(ARRIVAL, "上班到岗提醒"), alert(OFF_DUTY, "下班满时提醒")),
+        val changed = listOfNotNull(
+            monitor,
+            alert(ARRIVAL, R.string.notices_channel_arrival, R.string.notices_channel_arrival_description),
+            alert(OFF_DUTY, R.string.notices_channel_departure, R.string.notices_channel_departure_description),
         )
+        if (changed.isNotEmpty()) notifications.createNotificationChannels(changed)
     }
 
     fun ready(context: Context): Boolean = health(context).ready
@@ -98,14 +127,22 @@ object ReminderNotifications {
 
     fun monitor(context: Context, config: ShiftCueConfig?): Notification {
         createChannels(context)
+        val localized = AppLanguages.localized(context)
         val home = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val click = PendingIntent.getActivity(context, MONITOR_ID, home, PendingIntent.FLAG_IMMUTABLE)
-        val text = if (config == null) "正在等待到达设定地点，监听窗口结束时自动停止"
-        else "正在等待到达「${config.place.placeName.ifBlank { "设定地点" }}」（${config.rules.windowEnd} 自动结束）"
+        val text = if (config == null) {
+            localized.getString(R.string.notices_monitor_body)
+        } else {
+            localized.getString(
+                R.string.notices_monitor_body_window,
+                placeName(localized, config),
+                config.rules.windowEnd,
+            )
+        }
         return Notification.Builder(context, MONITOR)
             .setSmallIcon(R.drawable.ic_shift)
-            .setContentTitle("上班位置监听中")
+            .setContentTitle(localized.getString(R.string.notices_monitor_title))
             .setContentText(text)
             .setContentIntent(click)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -118,12 +155,13 @@ object ReminderNotifications {
     // permissionGranted checks POST_NOTIFICATIONS on every release that requires it.
     @SuppressLint("MissingPermission")
     fun send(context: Context, config: ShiftCueConfig, day: LocalDate, offDuty: Boolean, test: Boolean = false) {
+        val localized = AppLanguages.localized(context)
         val now = ZonedDateTime.now()
-        require(day == now.toLocalDate()) { "提醒已跨日过期" }
+        require(day == now.toLocalDate()) { localized.getString(R.string.notices_error_expired) }
         val status = health(context)
         val channel = status.channel(offDuty)
-        check(status.appEnabled) { "请先开启通知权限" }
-        check(channel.enabled) { "请先开启对应的提醒渠道" }
+        check(status.appEnabled) { localized.getString(R.string.notices_error_permission) }
+        check(channel.enabled) { localized.getString(R.string.notices_error_channel) }
         val notifications = manager(context)
 
         val kind = ReminderKind.of(offDuty, test)
@@ -131,27 +169,37 @@ object ReminderNotifications {
         val click = PendingIntent.getActivity(context, kind.notificationId, intent, CLICK_FLAGS or PendingIntent.FLAG_CANCEL_CURRENT)
         val timeout = Duration.between(now, day.plusDays(1).atStartOfDay(now.zone)).toMillis().coerceAtLeast(1)
         val title = when (kind) {
-            ReminderKind.ARRIVAL -> "已到达「${config.place.placeName.ifBlank { "设定地点" }}」"
-            ReminderKind.OFF_DUTY -> "已满工时，可以下班啦"
-            ReminderKind.TEST_ARRIVAL -> "[测试] 上班到岗提醒"
-            ReminderKind.TEST_OFF_DUTY -> "[测试] 下班满时提醒"
+            ReminderKind.ARRIVAL -> localized.getString(R.string.notices_arrival_title, placeName(localized, config))
+            ReminderKind.OFF_DUTY -> localized.getString(R.string.notices_departure_title)
+            ReminderKind.TEST_ARRIVAL -> localized.getString(R.string.notices_test_arrival_title)
+            ReminderKind.TEST_OFF_DUTY -> localized.getString(R.string.notices_test_departure_title)
         }
-        val open = if (config.targetAppPackage == null) "点击返回首页" else "点击打开目标应用"
+        val openHome = config.targetAppPackage == null
+        val openRes = if (openHome) R.string.notices_open_home else R.string.notices_open_target
         val text = when (kind) {
-            ReminderKind.TEST_ARRIVAL -> "仅测试通知效果，不计入正式去重与下班计时"
-            ReminderKind.TEST_OFF_DUTY -> "仅测试通知效果，不影响正式下班倒计时"
-            ReminderKind.ARRIVAL -> if (config.rules.offDutyEnabled) "${open}并开始下班计时" else open
-            ReminderKind.OFF_DUTY -> {
-                val minutes = config.rules.workDurationMinutes
-                val hours = minutes / 60
-                val remaining = minutes % 60
-                val duration = when {
-                    hours == 0 -> "${remaining}分钟"
-                    remaining == 0 -> "${hours}小时"
-                    else -> "${hours}小时${remaining}分钟"
+            ReminderKind.TEST_ARRIVAL -> localized.getString(R.string.notices_test_arrival_body)
+            ReminderKind.TEST_OFF_DUTY -> localized.getString(R.string.notices_test_departure_body)
+            ReminderKind.ARRIVAL -> {
+                val bodyRes = when {
+                    !config.rules.offDutyEnabled -> openRes
+                    openHome -> R.string.notices_open_home_start_timer
+                    else -> R.string.notices_open_target_start_timer
                 }
-                val floor = if (config.rules.useEarliestFloor) "（不早于 ${config.rules.earliestOffDutyTime}）" else ""
-                "今日已满${duration}${floor}，${open}"
+                localized.getString(bodyRes)
+            }
+            ReminderKind.OFF_DUTY -> {
+                val duration = workDuration(localized, config.rules.workDurationMinutes)
+                val open = localized.getString(openRes)
+                if (config.rules.useEarliestFloor) {
+                    localized.getString(
+                        R.string.notices_departure_body_floor,
+                        duration,
+                        config.rules.earliestOffDutyTime,
+                        open,
+                    )
+                } else {
+                    localized.getString(R.string.notices_departure_body, duration, open)
+                }
             }
         }
         val alert = Notification.Builder(context, channel.id)
@@ -165,6 +213,20 @@ object ReminderNotifications {
             .setTimeoutAfter(timeout)
             .build()
         notifications.notify(kind.notificationId, alert)
+    }
+
+    private fun placeName(context: Context, config: ShiftCueConfig) =
+        config.place.placeName.ifBlank { context.getString(R.string.notices_default_place) }
+
+    private fun workDuration(context: Context, minutes: Int): String {
+        val hours = minutes / 60
+        val remaining = minutes % 60
+        val resources = context.resources
+        if (hours == 0) return resources.getQuantityString(R.plurals.notices_minutes, remaining, remaining)
+        val hoursText = resources.getQuantityString(R.plurals.notices_hours, hours, hours)
+        if (remaining == 0) return hoursText
+        val minutesText = resources.getQuantityString(R.plurals.notices_minutes, remaining, remaining)
+        return context.getString(R.string.notices_hours_and_minutes, hoursText, minutesText)
     }
 
     private fun clickIntent(context: Context, kind: ReminderKind) =

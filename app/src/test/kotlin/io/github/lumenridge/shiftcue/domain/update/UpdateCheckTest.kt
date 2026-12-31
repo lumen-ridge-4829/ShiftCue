@@ -6,7 +6,6 @@ import java.net.SocketTimeoutException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateCheckTest {
@@ -114,22 +113,27 @@ class UpdateCheckTest {
     @Test
     fun unreadableJsonAndInvalidTagsReportParseFailure() {
         listOf("{", "[]", "{}", """{"tag_name":42}""", """{"tag_name":"vNext"}""").forEach { json ->
-            assertTrue((check(json) as UpdateResult.Failure).message.contains("解析"))
+            assertEquals(UpdateResult.Failure(UpdateCheckError.InvalidMetadata), check(json))
         }
     }
 
     @Test
-    fun failuresExplainWhatWentWrongWithoutLeakingExceptionMessages() = runBlocking {
+    fun failuresKeepTheCauseAndStatusWithoutCarryingExceptionMessages() = runBlocking {
         listOf(
-            HttpFailure(404) to "私有",
-            HttpFailure(403) to "限流",
-            HttpFailure(429) to "限流",
-            HttpFailure(503) to "503",
-            SocketTimeoutException("sensitive") to "超时",
-            IOException("sensitive") to "网络",
+            HttpFailure(404) to UpdateCheckError.Http(404),
+            HttpFailure(403) to UpdateCheckError.Http(403),
+            HttpFailure(429) to UpdateCheckError.Http(429),
+            HttpFailure(503) to UpdateCheckError.Http(503),
+            SocketTimeoutException("sensitive") to UpdateCheckError.Timeout,
+            IOException("sensitive") to UpdateCheckError.Connection,
         ).forEach { (error, expected) ->
-            val result = checkForUpdate("1.0.0") { throw error } as UpdateResult.Failure
-            assertTrue(result.message, expected in result.message && "sensitive" !in result.message)
+            assertEquals(UpdateResult.Failure(expected), checkForUpdate("1.0.0") { throw error })
         }
+    }
+
+    @Test
+    fun unrecognizedInstalledVersionSkipsTheRequest() = runBlocking {
+        val result = checkForUpdate("invalid") { error("Unexpected release request") }
+        assertEquals(UpdateResult.Failure(UpdateCheckError.InvalidInstalledVersion), result)
     }
 }

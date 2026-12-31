@@ -1,5 +1,6 @@
 package io.github.lumenridge.shiftcue.ui
 
+import android.icu.text.ListFormatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,20 +19,29 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.github.lumenridge.shiftcue.R
+import io.github.lumenridge.shiftcue.data.CalendarSource
 import io.github.lumenridge.shiftcue.data.LocalCalendar
+import io.github.lumenridge.shiftcue.domain.MAX_EXCEPTION_NOTE_LENGTH
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.calendar.CalendarMode
 import io.github.lumenridge.shiftcue.domain.calendar.DayException
 import io.github.lumenridge.shiftcue.domain.calendar.HolidayRegion
 import io.github.lumenridge.shiftcue.domain.calendar.validCalendarUrl
+import io.github.lumenridge.shiftcue.domain.exceptionNoteLength
 import io.github.lumenridge.shiftcue.ui.theme.LocalExtendedColors
 import java.time.DayOfWeek
 import java.time.Instant
@@ -39,6 +49,15 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
+
+private val scheduleTimeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+
+internal fun exceptionDateFormat(locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMEd"), locale)
 
 @Composable
 fun ScheduleScreen(
@@ -67,12 +86,14 @@ fun ScheduleScreen(
     val sourceDraft = sourceDrafts[region].orEmpty()
     val sourceUrl = sourceDraft.trim().ifEmpty { null }
     val invalidSource = sourceUrl != null && !validCalendarUrl(sourceUrl)
+    val locale = Locale.forLanguageTag(stringResource(R.string.language_code))
+    val exceptionDateFormatter = remember(locale) { exceptionDateFormat(locale) }
     val now = ZonedDateTime.now()
     val today = now.toLocalDate()
     val minutes = (end.toSecondOfDay() - start.toSecondOfDay()) / 60
     val error = when {
-        minutes <= 0 -> "开始时间必须早于截止时间。"
-        minutes < 5 -> "监听窗口至少需要 5 分钟。"
+        minutes <= 0 -> R.string.schedule_window_order_error
+        minutes < 5 -> R.string.schedule_window_length_error
         else -> null
     }
     LazyColumn(
@@ -81,19 +102,14 @@ fun ScheduleScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            SectionCard("上班监听窗口") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    WindowTime("开始时间（含）", start, error != null, Modifier.weight(1f)) {
-                        editingStart = true
-                    }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-                    WindowTime("截止时间（不含）", end, error != null, Modifier.weight(1f)) {
-                        editingStart = false
-                    }
-                }
+            SectionCard(stringResource(R.string.schedule_window_title)) {
+                WindowTimes(
+                    start = start,
+                    end = end,
+                    invalid = error != null,
+                    onStart = { editingStart = true },
+                    onEnd = { editingStart = false },
+                )
                 if (error == null) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -101,58 +117,70 @@ fun ScheduleScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     ) {
                         Text(
-                            "共 ${minutes / 60} 小时 ${minutes % 60} 分钟",
+                            stringResource(R.string.schedule_window_duration, minutes / 60, minutes % 60),
                             Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 } else {
-                    Banner(error, Tone.ERROR)
+                    Banner(stringResource(error), Tone.ERROR)
                 }
-                Text("从开始时刻起监听，到达截止时刻立即停止定位。")
+                Text(stringResource(R.string.schedule_window_description))
                 val offset = if (now.offset == ZoneOffset.UTC) "+00:00" else now.offset.id
-                Banner("当前时区 ${now.zone.id} (UTC$offset) · 跟随系统，时区变更时自动重排闹钟。")
+                Banner(stringResource(R.string.schedule_window_timezone, now.zone.id, offset))
             }
         }
         item {
-            SectionCard("工作日历模式") {
+            SectionCard(stringResource(R.string.schedule_mode_title)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     CalendarMode.entries.forEachIndexed { index, option ->
                         SegmentedButton(
                             selected = mode == option,
                             onClick = { mode = option },
                             shape = SegmentedButtonDefaults.itemShape(index, CalendarMode.entries.size),
+                            icon = {},
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text(if (option == CalendarMode.CUSTOM_WEEKDAYS) "自定义星期" else "离线法定日历")
+                            Text(
+                                stringResource(
+                                    if (option == CalendarMode.CUSTOM_WEEKDAYS) R.string.schedule_mode_weekdays
+                                    else R.string.schedule_mode_holidays,
+                                ),
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
                 if (!statutory) {
+                    val weekdayStyle = if (locale.language == "ja") TextStyle.NARROW else TextStyle.SHORT
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DayOfWeek.values().forEach { day ->
                             val checked = day in weekdays
                             FilterChip(
                                 selected = checked,
                                 onClick = { weekdays = if (checked) weekdays - day else weekdays + day },
-                                label = { Text("周${"一二三四五六日"[day.ordinal]}") },
+                                label = { Text(day.getDisplayName(weekdayStyle, locale)) },
                                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                             )
                         }
                     }
                     if (weekdays.isEmpty()) {
-                        Banner("未选择任何工作日，只有单日补班例外会触发自动监听。", Tone.WARNING)
+                        Banner(stringResource(R.string.schedule_mode_empty), Tone.WARNING)
                     }
                 } else {
                     val activeRegion = calendar.region.takeIf { calendar.mode == CalendarMode.CHINA_STATUTORY }
                     if (activeRegion != region) {
-                        Text("当前生效 · ${activeRegion?.displayName ?: "自定义星期"}。保存日程后应用所选地区。")
+                        val activeName = activeRegion?.localizedName() ?: stringResource(R.string.schedule_mode_weekdays)
+                        Text(stringResource(R.string.schedule_mode_current, activeName))
                     }
                     HolidayPanel(
                         region = region,
                         onRegionChange = { draftRegion = it },
                         local = catalog[region],
                         year = today.year,
+                        locale = locale,
                         sourceDraft = sourceDraft,
                         onSourceChange = { sourceDrafts = sourceDrafts + (region to it) },
                         invalidSource = invalidSource,
@@ -165,22 +193,26 @@ fun ScheduleScreen(
             }
         }
         item {
-            SectionCard("单日例外管理") {
+            SectionCard(stringResource(R.string.schedule_exception_title)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("优先级最高", Modifier.weight(1f))
+                    Text(stringResource(R.string.schedule_exception_priority), Modifier.weight(1f))
                     TextButton(onClick = { addingException = true }) {
                         Icon(Icons.Default.Add, contentDescription = null)
-                        Text("添加例外")
+                        Text(stringResource(R.string.schedule_exception_add_action))
                     }
                 }
                 val dates = exceptions.keys.filter { it >= today }.sorted()
                 val colors = LocalExtendedColors.current
-                if (dates.isEmpty()) Text("暂无今天及以后的请假或补班例外。")
+                if (dates.isEmpty()) Text(stringResource(R.string.schedule_exception_empty))
                 dates.forEach { date ->
                     val skip = exceptions[date] == DayException.SKIP
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dateLabel = date.format(exceptionDateFormatter)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Column(Modifier.weight(1f)) {
-                            Text(date.toString(), fontFamily = FontFamily.Monospace)
+                            Text(dateLabel)
                             notes[date]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         }
                         Surface(
@@ -189,16 +221,18 @@ fun ScheduleScreen(
                             contentColor = if (skip) colors.onWarningContainer else colors.onSuccessContainer,
                         ) {
                             Text(
-                                if (skip) "跳过" else "补班",
+                                stringResource(if (skip) R.string.schedule_exception_skip else R.string.schedule_exception_enable),
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                         IconButton(onClick = {
                             exceptions = exceptions - date
                             notes = notes - date
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = "删除 ${date} 的例外")
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.schedule_exception_delete, dateLabel))
                         }
                     }
                 }
@@ -222,12 +256,12 @@ fun ScheduleScreen(
                         exceptionNotes = notes.filterKeys { it in exceptions },
                     )))
                 },
-            ) { Text("保存日程配置") }
+            ) { Text(stringResource(R.string.schedule_save)) }
         }
     }
     editingStart?.let { isStart ->
         TimeDialog(
-            title = if (isStart) "开始时间（含）" else "截止时间（不含）",
+            title = stringResource(if (isStart) R.string.schedule_window_start else R.string.schedule_window_end),
             initial = if (isStart) start else end,
             onDismiss = { editingStart = null },
             onConfirm = {
@@ -237,7 +271,7 @@ fun ScheduleScreen(
         )
     }
     if (addingException) {
-        ExceptionDialog(today, exceptions, notes, onDismiss = { addingException = false }) { date, type, note ->
+        ExceptionDialog(today, exceptionDateFormatter, exceptions, notes, onDismiss = { addingException = false }) { date, type, note ->
             exceptions = exceptions + (date to type)
             notes = if (note.isEmpty()) notes - date else notes + (date to note)
             addingException = false
@@ -251,6 +285,7 @@ private fun HolidayPanel(
     onRegionChange: (HolidayRegion) -> Unit,
     local: LocalCalendar?,
     year: Int,
+    locale: Locale,
     sourceDraft: String,
     onSourceChange: (String) -> Unit,
     invalidSource: Boolean,
@@ -260,9 +295,10 @@ private fun HolidayPanel(
     onImport: () -> Unit,
 ) {
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val years = local?.pack?.years.orEmpty().keys.sorted()
     val availableOnline = region != HolidayRegion.CUSTOM_IMPORTED || hasSourceUrl
-    Text("日历地区", style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(R.string.schedule_region_label), style = MaterialTheme.typography.labelLarge)
     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HolidayRegion.entries.forEach { option ->
             Row(
@@ -271,28 +307,50 @@ private fun HolidayPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = region == option, onClick = null)
-                Text(option.displayName, Modifier.padding(horizontal = 8.dp))
+                Text(option.localizedName(), Modifier.padding(horizontal = 8.dp))
             }
         }
     }
 
-    Text(
-        when (region) {
-            HolidayRegion.CN_MAINLAND -> "中国大陆法定调休离线包"
-            HolidayRegion.JAPAN -> "日本法定节假日离线包"
-            HolidayRegion.CUSTOM_IMPORTED -> "自定义导入日历"
-        },
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Text("数据来源 · ${local?.source ?: "暂无"}")
-    Text("覆盖年份 · ${years.joinToString("、").ifEmpty { "暂无" }}")
-    Text("最后更新时间 · ${local?.updatedAt ?: "暂无"}")
-    Text("单日请假或补班例外优先于日历规则。")
+    val packName = when (region) {
+        HolidayRegion.CN_MAINLAND -> stringResource(R.string.schedule_pack_mainland)
+        HolidayRegion.JAPAN -> stringResource(R.string.schedule_pack_japan)
+        HolidayRegion.CUSTOM_IMPORTED -> local?.pack?.source ?: stringResource(R.string.schedule_pack_custom)
+    }
+    val source = stringResource(when (local?.source) {
+        CalendarSource.BUNDLED -> R.string.schedule_source_bundled
+        CalendarSource.ONLINE_CACHE -> R.string.schedule_source_cached
+        CalendarSource.IMPORTED, CalendarSource.LEGACY_IMPORT -> R.string.schedule_source_imported
+        null -> R.string.schedule_calendar_none
+    })
+    val yearList = if (years.isEmpty()) {
+        stringResource(R.string.schedule_calendar_none)
+    } else {
+        remember(locale, years) {
+            ListFormatter.getInstance(locale).format(years)
+        }
+    }
+    val updatedAt = when {
+        local?.source == CalendarSource.LEGACY_IMPORT -> stringResource(R.string.schedule_source_legacy_date)
+        local?.updatedAt != null -> {
+            val value = local.updatedAt
+            remember(locale, value) {
+                val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+                runCatching { LocalDate.parse(value).format(dateFormat) }.getOrDefault(value)
+            }
+        }
+        else -> stringResource(R.string.schedule_calendar_none)
+    }
+    Text(packName, style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.schedule_source_label, source))
+    Text(stringResource(R.string.schedule_calendar_years, yearList))
+    Text(stringResource(R.string.schedule_calendar_updated, updatedAt))
+    Text(stringResource(R.string.schedule_calendar_priority))
     if (year !in years) {
-        Banner("离线日历未覆盖 ${year} 年。未覆盖的日期仅按单日例外处理。", Tone.WARNING)
+        Banner(stringResource(R.string.schedule_calendar_uncovered, year), Tone.WARNING)
     }
 
-    Text("日常提醒使用本地日历。仅手动刷新时联网。")
+    Text(stringResource(R.string.schedule_calendar_offline))
     FilledTonalButton(
         onClick = onRefresh,
         enabled = availableOnline && !invalidSource && !refresh.loading,
@@ -304,16 +362,17 @@ private fun HolidayPanel(
         }
         Text(
             when {
-                !refresh.loading -> "在线刷新节假日数据"
-                refresh.region != null && refresh.region != region -> "正在刷新${refresh.region.displayName}日历…"
-                else -> "正在刷新节假日数据…"
+                !refresh.loading -> stringResource(R.string.schedule_refresh)
+                refresh.region != null && refresh.region != region ->
+                    stringResource(R.string.schedule_refresh_other_region, refresh.region.localizedName())
+                else -> stringResource(R.string.schedule_refresh_loading)
             },
         )
     }
     if (refresh.region == region) {
         refresh.message?.let { message ->
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                Banner(message, if (refresh.failed) Tone.ERROR else Tone.SUCCESS)
+                Banner(message.resolve(context), if (refresh.failed) Tone.ERROR else Tone.SUCCESS)
             }
         }
     }
@@ -321,15 +380,15 @@ private fun HolidayPanel(
         onClick = onImport,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
-        Text("导入离线日历（JSON/TXT）")
+        Text(stringResource(R.string.schedule_calendar_import))
     }
-    Text("本地文件保存到「自定义导入」。选择该地区并保存日程后即可生效。")
+    Text(stringResource(R.string.schedule_calendar_import_help))
     if (!availableOnline) {
-        Text("可在高级设置中填写公开 HTTPS 地址来刷新自定义日历。")
+        Text(stringResource(R.string.schedule_calendar_online_help))
     }
 
     TextButton(onClick = { showAdvanced = !showAdvanced }) {
-        Text(if (showAdvanced) "收起高级设置" else "高级设置")
+        Text(stringResource(if (showAdvanced) R.string.schedule_advanced_hide else R.string.schedule_advanced_show))
     }
     if (showAdvanced) {
         key(region.name) {
@@ -337,39 +396,70 @@ private fun HolidayPanel(
                 value = sourceDraft,
                 onValueChange = onSourceChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("节假日更新地址") },
+                label = { Text(stringResource(R.string.schedule_source_url)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 singleLine = true,
                 isError = invalidSource,
                 supportingText = {
                     Text(
-                        when {
-                            invalidSource -> "请输入公开 HTTPS 地址，禁止包含账号、密码或访问令牌。"
-                            region == HolidayRegion.CUSTOM_IMPORTED -> "留空时可从本地文件导入。"
-                            else -> "留空时使用该地区的默认更新源。"
-                        },
+                        stringResource(when {
+                            invalidSource -> R.string.schedule_source_url_error
+                            region == HolidayRegion.CUSTOM_IMPORTED -> R.string.schedule_source_url_custom_hint
+                            else -> R.string.schedule_source_url_preset_hint
+                        }),
                     )
                 },
             )
         }
-        Text("请勿在地址中填写访问令牌或其他凭据。保存日程后，此地址会进入配置备份。")
+        Text(stringResource(R.string.schedule_source_url_backup_notice))
     } else if (invalidSource) {
-        Banner("请在高级设置中修正节假日更新地址。", Tone.ERROR)
+        Banner(stringResource(R.string.schedule_source_url_error_hidden), Tone.ERROR)
     }
 }
 
-private val HolidayRegion.displayName: String
-    get() = when (this) {
-        HolidayRegion.CN_MAINLAND -> "中国大陆"
-        HolidayRegion.JAPAN -> "日本"
-        HolidayRegion.CUSTOM_IMPORTED -> "自定义导入"
-    }
+@Composable
+private fun HolidayRegion.localizedName(): String = stringResource(when (this) {
+    HolidayRegion.CN_MAINLAND -> R.string.schedule_region_mainland
+    HolidayRegion.JAPAN -> R.string.schedule_region_japan
+    HolidayRegion.CUSTOM_IMPORTED -> R.string.schedule_region_custom
+})
 
 // A tab may be restored after a backup import. Scope its saved draft to the
 // original field value, including across process death where enum hashes change.
 @Composable
 internal fun <T> rememberFormField(saved: T, field: String = ""): MutableState<T> =
     key(field, saved.toString()) { rememberSaveable(saved) { mutableStateOf(saved) } }
+
+@Composable
+private fun WindowTimes(
+    start: LocalTime,
+    end: LocalTime,
+    invalid: Boolean,
+    onStart: () -> Unit,
+    onEnd: () -> Unit,
+) {
+    val startLabel = stringResource(R.string.schedule_window_start)
+    val endLabel = stringResource(R.string.schedule_window_end)
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 240.dp * maxOf(1f, fontScale)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WindowTime(startLabel, start, invalid, Modifier.fillMaxWidth(), onStart)
+                WindowTime(endLabel, end, invalid, Modifier.fillMaxWidth(), onEnd)
+            }
+        } else {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WindowTime(startLabel, start, invalid, Modifier.weight(1f).fillMaxHeight(), onStart)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                WindowTime(endLabel, end, invalid, Modifier.weight(1f).fillMaxHeight(), onEnd)
+            }
+        }
+    }
+}
 
 @Composable
 private fun WindowTime(
@@ -387,12 +477,19 @@ private fun WindowTime(
         border = BorderStroke(1.dp, if (invalid) colors.error else colors.outline),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
             Text(
-                value.toString(),
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                value.format(scheduleTimeFormat),
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
                 color = if (invalid) colors.error else colors.primary,
@@ -405,6 +502,7 @@ private fun WindowTime(
 @Composable
 private fun ExceptionDialog(
     today: LocalDate,
+    dateFormat: DateTimeFormatter,
     exceptions: Map<LocalDate, DayException>,
     notes: Map<LocalDate, String>,
     onDismiss: () -> Unit,
@@ -425,14 +523,14 @@ private fun ExceptionDialog(
         val millis = picker.selectedDateMillis
         DatePickerDialog(
             onDismissRequest = onDismiss,
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.schedule_dialog_cancel)) } },
             confirmButton = {
                 TextButton(
                     enabled = millis != null && millis >= first,
                     onClick = {
                         millis?.let { selected = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                     },
-                ) { Text("下一步") }
+                ) { Text(stringResource(R.string.schedule_dialog_next)) }
             },
         ) {
             DatePicker(state = picker, modifier = Modifier.verticalScroll(rememberScrollState()))
@@ -443,15 +541,19 @@ private fun ExceptionDialog(
     var type by rememberSaveable(date) { mutableStateOf(exceptions[date] ?: DayException.SKIP) }
     var note by rememberSaveable(date) { mutableStateOf(notes[date].orEmpty()) }
     val existing = date in exceptions
+    val noteLength = note.exceptionNoteLength
+    val noteTooLong = noteLength > MAX_EXCEPTION_NOTE_LENGTH
     AlertDialog(
         // Keep the form width stable when the platform retries measurement at the full screen width.
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.padding(horizontal = 24.dp),
         onDismissRequest = onDismiss,
-        title = { Text(if (existing) "修改单日例外" else "添加单日例外") },
+        title = { Text(stringResource(if (existing) R.string.schedule_dialog_edit else R.string.schedule_dialog_add)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextButton(onClick = { selected = null }) { Text("$date · 重选日期") }
+                TextButton(onClick = { selected = null }) {
+                    Text(stringResource(R.string.schedule_dialog_reselect, date.format(dateFormat)))
+                }
                 Column(Modifier.selectableGroup()) {
                     DayException.entries.forEach { option ->
                         val checked = type == option
@@ -462,25 +564,31 @@ private fun ExceptionDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             RadioButton(selected = checked, onClick = null)
-                            Text(if (option == DayException.SKIP) "临时跳过（请假）" else "临时补班（强制启用）")
+                            Text(stringResource(
+                                if (option == DayException.SKIP) R.string.schedule_dialog_skip
+                                else R.string.schedule_dialog_enable,
+                            ))
                         }
                     }
                 }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("备注（选填）") },
+                    label = { Text(stringResource(R.string.schedule_note_label)) },
                     singleLine = true,
-                    isError = note.length > 20,
-                    supportingText = { Text(if (note.length > 20) "备注最多 20 字" else "${note.length}/20") },
+                    isError = noteTooLong,
+                    supportingText = {
+                        Text(if (noteTooLong) stringResource(R.string.schedule_note_error, MAX_EXCEPTION_NOTE_LENGTH)
+                        else stringResource(R.string.schedule_note_count, noteLength, MAX_EXCEPTION_NOTE_LENGTH))
+                    },
                     shape = RoundedCornerShape(12.dp),
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.schedule_dialog_cancel)) } },
         confirmButton = {
-            TextButton(enabled = date >= today && note.length <= 20, onClick = { onConfirm(date, type, note.trim()) }) {
-                Text(if (existing) "更新" else "添加")
+            TextButton(enabled = date >= today && !noteTooLong, onClick = { onConfirm(date, type, note.trim()) }) {
+                Text(stringResource(if (existing) R.string.schedule_dialog_confirm_edit else R.string.schedule_dialog_confirm_add))
             }
         },
     )

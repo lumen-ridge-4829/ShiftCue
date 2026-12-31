@@ -13,14 +13,14 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
     private suspend fun <T> serial(block: suspend () -> T) =
         withContext(Dispatchers.IO) { mutex.withLock { withContext(NonCancellable) { block() } } }
 
-    suspend fun log(message: String) = withContext(Dispatchers.IO) {
-        try { port.log(message) } catch (_: Exception) { /* Diagnostics cannot block cancellation. */ }
+    suspend fun log(event: LogEvent) = withContext(Dispatchers.IO) {
+        try { port.log(event) } catch (_: Exception) { /* Diagnostics cannot block cancellation. */ }
     }
 
     suspend fun enable() = serial {
         if (port.dirty()) cancel()
-        require(port.config().place.configured) { "请先配置地点" }
-        check(port.ready()) { "请先完成权限检查" }
+        require(port.config().place.configured)
+        check(port.ready())
         port.write(port.read().copy(enabled = true))
         try {
             schedule()
@@ -44,11 +44,11 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         attempt { port.stop() }
         attempt { port.cancelNotices() }
         failure?.let {
-            log("异常 · 停用待补偿")
+            log(LogEvent.STOP_PENDING)
             throw it
         }
         port.markDirty(false)
-        log("调度 · 已停用并取消提醒")
+        log(LogEvent.DISABLED)
     }
 
     suspend fun recover() = serial {
@@ -86,7 +86,7 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         port.alarm(Alarm.END, next?.toLocalDate()?.atTime(config.rules.windowEnd)?.atZone(now.zone))
         port.alarm(Alarm.START, next)
         planDeparture(state, config, now)
-        if (state.enabled) log(if (ready) "调度 · 已按当前时区重排" else "异常 · 权限不足或定位关闭，监听暂停")
+        if (state.enabled) log(if (ready) LogEvent.RESCHEDULED else LogEvent.MONITOR_PAUSED)
     }
 
     private suspend fun eligible(state: RunState, config: ShiftCueConfig, now: ZonedDateTime): Boolean {
@@ -94,7 +94,7 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
             !config.rules.inWindow(now.toLocalTime()) ||
             port.calendar().dayStatus(now.toLocalDate()) != DayStatus.WORKDAY) return false
         if (port.ready()) return true
-        log("异常 · 定位或提醒权限失效，已暂停监听")
+        log(LogEvent.PERMISSION_REVOKED)
         return false
     }
 
@@ -124,9 +124,9 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         try {
             port.notify(config, pending.day, offDuty)
             port.write(record(pending.copy(submitted = true)))
-            log(if (offDuty) "调度 · 已提交下班提醒" else "定位 · 已提交到岗提醒")
+            log(if (offDuty) LogEvent.DEPARTURE_SUBMITTED else LogEvent.ARRIVAL_SUBMITTED)
         } catch (_: Exception) {
-            log("异常 · 已预占，通知提交结果不确定，不会自动重发")
+            log(LogEvent.DELIVERY_UNCERTAIN)
         }
     }
 
@@ -147,7 +147,7 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         val config = port.config()
         val opened = now.toLocalDate().atTime(time).atZone(now.zone)
         require(!opened.isAfter(now) && state.enabled && config.rules.offDutyEnabled &&
-            state.departure?.day != now.toLocalDate()) { "今日起点不可修改" }
+            state.departure?.day != now.toLocalDate())
         setStart(state, config, now, opened, true)
     }
 
@@ -158,7 +158,7 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         port.write(updated)
         port.alarm(Alarm.DUE, null)
         planDeparture(updated, config, now)
-        log(if (manual) "调度 · 已修正今日起点" else "调度 · 正式上班通知首次点击")
+        log(if (manual) LogEvent.START_CORRECTED else LogEvent.ARRIVAL_CLICKED)
     }
 
     suspend fun departureAlarm() = serial {
@@ -169,7 +169,7 @@ class ShiftRuntime(private val port: RuntimePort, private val clock: () -> Zoned
         val due = state.pendingDue(now, config.rules)
         if (state.enabled && state.start?.day == now.toLocalDate() && due == null &&
             state.departure?.day != now.toLocalDate() && config.rules.offDutyEnabled) {
-            log("调度 · 下班提醒跨日过期，已跳过补发")
+            log(LogEvent.DEPARTURE_EXPIRED)
         }
         when {
             due == null -> port.alarm(Alarm.DUE, null)

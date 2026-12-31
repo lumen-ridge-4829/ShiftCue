@@ -3,8 +3,10 @@ package io.github.lumenridge.shiftcue.ui
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.domain.PlaceProfile
 import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
 import io.github.lumenridge.shiftcue.domain.parseCoordinates
@@ -82,12 +87,12 @@ fun PlaceScreen(
     var draft by rememberSaveable(saved, stateSaver = PlaceDraftSaver) {
         mutableStateOf(PlaceDraft.from(saved))
     }
-    var pasteError by rememberSaveable(saved) { mutableStateOf<String?>(null) }
-    var locationError by rememberSaveable(saved) { mutableStateOf<String?>(null) }
+    var pasteError by rememberSaveable(saved) { mutableStateOf<Int?>(null) }
+    var locationError by remember(saved) { mutableStateOf<String?>(null) }
     var locationJob by remember { mutableStateOf<Job?>(null) }
 
-    val latitude = coordinate(draft.latitude, 90)
-    val longitude = coordinate(draft.longitude, 180)
+    val latitude = coordinate(draft.latitude, CoordinateAxis.LATITUDE.limit)
+    val longitude = coordinate(draft.longitude, CoordinateAxis.LONGITUDE.limit)
     val radius = draft.radius.trim().toIntOrNull()?.takeIf { it in RadiusRange }
     val accuracy = draft.accuracy.trim().toIntOrNull()?.takeIf { it in AccuracyRange }
     val validPlace = if (latitude != null && longitude != null && radius != null && accuracy != null) {
@@ -112,7 +117,7 @@ fun PlaceScreen(
     fun getCurrentPosition() {
         locationError = null
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            locationError = "请先授予精确位置权限，然后再次获取当前位置。"
+            locationError = context.getString(R.string.place_permission_required)
             onPermission()
             return
         }
@@ -122,9 +127,9 @@ fun PlaceScreen(
                 when (val result = LocationProbe.sample(context)) {
                     is ProbeResult.Fix -> {
                         fillCoordinates(result.latitude, result.longitude)
-                        showMessage("已获取新定位并填充坐标")
+                        showMessage(context.getString(R.string.place_location_filled))
                     }
-                    is ProbeResult.Error -> locationError = result.message
+                    is ProbeResult.Error -> locationError = result.resolve(context)
                 }
             } finally {
                 if (isActive) locationJob = null
@@ -140,15 +145,15 @@ fun PlaceScreen(
         val coordinates = input?.toString()?.let(::parseCoordinates)
         if (coordinates == null) {
             pasteError = if (input.isNullOrBlank()) {
-                "剪贴板中没有坐标文本。"
+                R.string.place_clipboard_empty
             } else {
-                "请粘贴有效的纬度和经度，可用英文逗号、中文逗号或空格分隔。"
+                R.string.place_clipboard_invalid
             }
             return
         }
         cancelLocation()
         fillCoordinates(coordinates.first, coordinates.second)
-        showMessage("已解析坐标并填充经纬度")
+        showMessage(context.getString(R.string.place_clipboard_filled))
     }
 
     LazyColumn(
@@ -159,7 +164,11 @@ fun PlaceScreen(
         item {
             FencePreview(
                 coordinates = if (latitude != null && longitude != null) {
-                    "${draft.latitude.trim()}, ${draft.longitude.trim()}"
+                    stringResource(
+                        R.string.place_coordinates_valid,
+                        draft.latitude.trim(),
+                        draft.longitude.trim(),
+                    )
                 } else {
                     null
                 },
@@ -169,14 +178,14 @@ fun PlaceScreen(
             )
         }
         item {
-            SectionCard("地点信息") {
+            SectionCard(stringResource(R.string.place_info_title)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = draft.name,
                         onValueChange = { draft = draft.copy(name = it) },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("地点名称") },
-                        placeholder = { Text("例如：示例办公点") },
+                        label = { Text(stringResource(R.string.place_name)) },
+                        placeholder = { Text(stringResource(R.string.place_name_example)) },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
                     )
@@ -190,22 +199,22 @@ fun PlaceScreen(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
                                 )
-                                Text("正在获取新定位…", Modifier.padding(start = 8.dp))
+                                Text(stringResource(R.string.place_locating), Modifier.padding(start = 8.dp))
                             }
                             OutlinedButton(onClick = {
                                 cancelLocation()
-                                showMessage("已取消定位")
-                            }) { Text("取消定位") }
+                                showMessage(context.getString(R.string.place_location_cancelled))
+                            }) { Text(stringResource(R.string.place_cancel_location)) }
                         } else {
                             FilledTonalButton(onClick = ::getCurrentPosition) {
-                                Text("一键获取当前位置")
+                                Text(stringResource(R.string.place_get_location))
                             }
                         }
-                        OutlinedButton(onClick = ::pasteCoordinates) { Text("粘贴并解析坐标") }
+                        OutlinedButton(onClick = ::pasteCoordinates) { Text(stringResource(R.string.place_paste_coordinates)) }
                     }
                     locationError?.let { Banner(it, Tone.ERROR) }
                     Text(
-                        text = pasteError ?: "粘贴格式为纬度在前、经度在后，可用逗号或空格分隔。",
+                        text = stringResource(pasteError ?: R.string.place_paste_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (pasteError == null) {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -213,42 +222,49 @@ fun PlaceScreen(
                             MaterialTheme.colorScheme.error
                         },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CoordinateField(
-                            value = draft.latitude,
-                            label = "纬度",
-                            limit = 90,
-                            invalid = showCoordinateErrors && latitude == null,
-                            modifier = Modifier.weight(1f),
-                            imeAction = ImeAction.Next,
-                            onChange = {
-                                cancelLocation()
-                                pasteError = null
-                                draft = draft.copy(latitude = it)
-                            },
-                        )
-                        CoordinateField(
-                            value = draft.longitude,
-                            label = "经度",
-                            limit = 180,
-                            invalid = showCoordinateErrors && longitude == null,
-                            modifier = Modifier.weight(1f),
-                            imeAction = ImeAction.Done,
-                            onChange = {
-                                cancelLocation()
-                                pasteError = null
-                                draft = draft.copy(longitude = it)
-                            },
-                        )
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val stacked = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.3f
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            maxItemsInEachRow = if (stacked) 1 else 2,
+                        ) {
+                            val fieldModifier = if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)
+                            CoordinateField(
+                                value = draft.latitude,
+                                axis = CoordinateAxis.LATITUDE,
+                                invalid = showCoordinateErrors && latitude == null,
+                                modifier = fieldModifier,
+                                imeAction = ImeAction.Next,
+                                onChange = {
+                                    cancelLocation()
+                                    pasteError = null
+                                    draft = draft.copy(latitude = it)
+                                },
+                            )
+                            CoordinateField(
+                                value = draft.longitude,
+                                axis = CoordinateAxis.LONGITUDE,
+                                invalid = showCoordinateErrors && longitude == null,
+                                modifier = fieldModifier,
+                                imeAction = ImeAction.Done,
+                                onChange = {
+                                    cancelLocation()
+                                    pasteError = null
+                                    draft = draft.copy(longitude = it)
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
         item {
-            SectionCard("围栏参数") {
+            SectionCard(stringResource(R.string.place_fence_settings)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MeterControl(
-                        title = "触发半径",
+                        title = stringResource(R.string.place_radius),
+                        label = stringResource(R.string.place_radius_label),
                         rawValue = draft.radius,
                         value = radius,
                         fallback = saved.radiusMeters,
@@ -256,18 +272,22 @@ fun PlaceScreen(
                         increment = 10,
                         onChange = { draft = draft.copy(radius = it) },
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         for (preset in RadiusPresets) {
                             FilterChip(
                                 selected = radius == preset,
                                 onClick = { draft = draft.copy(radius = preset.toString()) },
-                                label = { Text("$preset m") },
+                                label = { Text(stringResource(R.string.place_meters, preset)) },
                             )
                         }
                     }
                     HorizontalDivider()
                     MeterControl(
-                        title = "最大允许定位精度",
+                        title = stringResource(R.string.place_accuracy),
+                        label = stringResource(R.string.place_accuracy_label),
                         rawValue = draft.accuracy,
                         value = accuracy,
                         fallback = saved.maxAccuracyMeters,
@@ -289,7 +309,7 @@ fun PlaceScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "保守判定模式",
+                            stringResource(R.string.place_conservative_mode),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -311,11 +331,11 @@ fun PlaceScreen(
                         cancelLocation()
                         draft = PlaceDraft.from(saved)
                         pasteError = null
-                        showMessage("已恢复已保存的地点配置")
+                        showMessage(context.getString(R.string.place_restored))
                     },
                     enabled = edited || pasteError != null || locationError != null || locationJob != null,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("恢复已保存") }
+                ) { Text(stringResource(R.string.place_restore)) }
                 Button(
                     onClick = {
                         validPlace?.let { place ->
@@ -325,7 +345,7 @@ fun PlaceScreen(
                     },
                     enabled = edited && validPlace != null && pasteError == null && locationJob == null,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("保存地点配置") }
+                ) { Text(stringResource(R.string.place_save)) }
             }
         }
     }
@@ -335,7 +355,7 @@ fun PlaceScreen(
 private fun FencePreview(coordinates: String?, radius: Int?, accuracy: Int?, conservative: Boolean) {
     val colors = MaterialTheme.colorScheme
     val inner = if (conservative && radius != null && accuracy != null) (radius - accuracy).coerceAtLeast(0) else null
-    SectionCard("围栏示意图") {
+    SectionCard(stringResource(R.string.place_fence_preview)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -364,23 +384,27 @@ private fun FencePreview(coordinates: String?, radius: Int?, accuracy: Int?, con
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("中心点为目标地点", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.place_fence_center), style = MaterialTheme.typography.bodySmall)
                 Text(
-                    if (radius == null) "输入有效半径以预览外圈" else "外虚线 · 触发半径 $radius m",
+                    if (radius == null) {
+                        stringResource(R.string.place_fence_radius_invalid)
+                    } else {
+                        stringResource(R.string.place_fence_radius, radius)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
                     when {
-                        !conservative -> "保守判定已关闭"
-                        inner != null -> "内实线 · 保守有效区 $inner m"
-                        else -> "输入有效参数以预览保守有效区"
+                        !conservative -> stringResource(R.string.place_fence_conservative_off)
+                        inner != null -> stringResource(R.string.place_fence_inner, inner)
+                        else -> stringResource(R.string.place_fence_inner_invalid)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
         Text(
-            text = if (coordinates == null) "尚未设置有效坐标" else "坐标有效 · $coordinates",
+            text = coordinates ?: stringResource(R.string.place_coordinates_unset),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
             color = if (coordinates == null) colors.onSurfaceVariant else colors.primary,
@@ -388,19 +412,28 @@ private fun FencePreview(coordinates: String?, radius: Int?, accuracy: Int?, con
     }
 }
 
+private enum class CoordinateAxis(
+    val limit: Int,
+    @param:StringRes val label: Int,
+    @param:StringRes val required: Int,
+    @param:StringRes val signDescription: Int,
+) {
+    LATITUDE(90, R.string.place_latitude, R.string.place_latitude_required, R.string.place_latitude_sign),
+    LONGITUDE(180, R.string.place_longitude, R.string.place_longitude_required, R.string.place_longitude_sign),
+}
+
 @Composable
 private fun CoordinateField(
     value: String,
-    label: String,
-    limit: Int,
+    axis: CoordinateAxis,
     invalid: Boolean,
     modifier: Modifier,
     imeAction: ImeAction,
     onChange: (String) -> Unit,
 ) {
-    val limits = "−$limit 到 $limit"
     var field by remember { mutableStateOf(TextFieldValue(value)) }
     val displayed = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
+    val signDescription = stringResource(axis.signDescription)
     OutlinedTextField(
         value = displayed,
         onValueChange = {
@@ -408,13 +441,15 @@ private fun CoordinateField(
             if (it.text != value) onChange(it.text)
         },
         modifier = modifier,
-        label = { Text(label) },
+        label = { Text(stringResource(axis.label)) },
         supportingText = {
-            Text(when {
-                !invalid -> limits
-                value.isBlank() -> "请输入$label"
-                else -> "请输入 $limits 之间的数值"
-            })
+            Text(
+                when {
+                    !invalid -> stringResource(R.string.place_coordinate_range, axis.limit)
+                    value.isBlank() -> stringResource(axis.required)
+                    else -> stringResource(R.string.place_coordinate_invalid, axis.limit)
+                },
+            )
         },
         trailingIcon = {
             IconButton(onClick = {
@@ -423,7 +458,7 @@ private fun CoordinateField(
                 field = TextFieldValue(next, TextRange(next.length))
                 onChange(next)
             }) {
-                Text("±", Modifier.semantics { contentDescription = "切换${label}正负号" })
+                Text("±", Modifier.semantics { contentDescription = signDescription })
             }
         },
         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -437,6 +472,7 @@ private fun CoordinateField(
 @Composable
 private fun MeterControl(
     title: String,
+    label: String,
     rawValue: String,
     value: Int?,
     fallback: Int,
@@ -459,15 +495,20 @@ private fun MeterControl(
             IconButton(
                 onClick = { value?.let { onChange((it - increment).coerceAtLeast(range.first).toString()) } },
                 enabled = value != null && value > range.first,
-            ) { Icon(MinusIcon, contentDescription = "$title 减少 $increment 米") }
+            ) { Icon(MinusIcon, contentDescription = stringResource(R.string.place_decrease_meters, title, increment)) }
             OutlinedTextField(
                 value = rawValue,
                 onValueChange = onChange,
                 modifier = Modifier.weight(1f),
-                label = { Text("$title（米）") },
+                label = { Text(label) },
                 supportingText = {
-                    val limits = "${range.first}–${range.last} 米"
-                    Text(if (value == null) "请输入 $limits 之间的整数" else limits)
+                    Text(
+                        stringResource(
+                            if (value == null) R.string.place_meter_invalid else R.string.place_meter_range,
+                            range.first,
+                            range.last,
+                        ),
+                    )
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -478,15 +519,23 @@ private fun MeterControl(
             IconButton(
                 onClick = { value?.let { onChange((it + increment).coerceAtMost(range.last).toString()) } },
                 enabled = value != null && value < range.last,
-            ) { Icon(Icons.Filled.Add, contentDescription = "$title 增加 $increment 米") }
+            ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.place_increase_meters, title, increment)) }
         }
     }
 }
 
 @Composable
 private fun ConservativeRule(radius: Int?, accuracy: Int?) {
-    val accuracyLimit = accuracy?.let { "$it m" } ?: "最大允许精度"
-    val radiusLimit = radius?.let { "$it m" } ?: "触发半径"
+    val accuracyLimit = if (accuracy == null) {
+        stringResource(R.string.place_accuracy)
+    } else {
+        stringResource(R.string.place_meters, accuracy)
+    }
+    val radiusLimit = if (radius == null) {
+        stringResource(R.string.place_radius)
+    } else {
+        stringResource(R.string.place_meters, radius)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -494,19 +543,19 @@ private fun ConservativeRule(radius: Int?, accuracy: Int?) {
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "accuracy <= $accuracyLimit\n且 distance + accuracy <= $radiusLimit",
+                text = stringResource(R.string.place_conservative_rule, accuracyLimit, radiusLimit),
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
             Text(
-                "定位误差越大，需要越靠近目标地点才能触发提醒。",
+                stringResource(R.string.place_conservative_hint),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     }
     if (radius != null && accuracy != null && accuracy >= radius) {
         Banner(
-            "当前精度阈值不小于触发半径，保守模式可能极难触发。可调大半径或调小精度阈值。",
+            stringResource(R.string.place_conservative_warning),
             Tone.WARNING,
         )
     }

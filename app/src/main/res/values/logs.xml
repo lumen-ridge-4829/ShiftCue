@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_category_location">Location</string>
+    <string name="logs_category_schedule">Schedule</string>
+    <string name="logs_category_error">Error</string>
+    <string name="logs_category_other">Other</string>
+    <string name="logs_stamp">MMM d HH:mm:ss</string>
+    <string name="logs_line">%1$s %2$s · %3$s</string>
+    <string name="logs_checking_window">Checking the monitoring window</string>
+    <string name="logs_arrival_submitted">Arrival reminder submitted</string>
+    <string name="logs_departure_submitted">Clock-out reminder submitted</string>
+    <string name="logs_disabled">Monitoring stopped and reminders canceled</string>
+    <string name="logs_rescheduled">Rescheduled for the current time zone</string>
+    <string name="logs_start_corrected">Updated today’s start time</string>
+    <string name="logs_arrival_clicked">Arrival reminder tapped for the first time</string>
+    <string name="logs_departure_expired">Clock-out reminder skipped because the day changed</string>
+    <string name="logs_stop_pending">Couldn’t finish turning off reminders. Will retry.</string>
+    <string name="logs_monitor_paused">Monitoring paused. Check permissions and location settings.</string>
+    <string name="logs_permission_revoked">Monitoring paused because location or notification access was revoked.</string>
+    <string name="logs_delivery_uncertain">Reminder reserved. Delivery is unconfirmed and won’t be retried automatically.</string>
+    <string name="logs_system_task_failed">A system task failed. Open the app to check permissions and reminders.</string>
+    <string name="logs_service_start_failed">Couldn’t start the location service. Check permissions.</string>
+    <string name="logs_monitor_failed">Location monitoring stopped because of an error.</string>
+    <string name="logs_precise_required">Allow precise location access first.</string>
+    <string name="logs_location_unsupported">This device doesn’t support location services.</string>
+    <string name="logs_location_disabled">Turn on location in system settings.</string>
+    <string name="logs_provider_disabled">Location or its source was turned off.</string>
+    <string name="logs_no_provider">Neither GPS nor network location is available.</string>
+    <string name="logs_location_revoked">Location access was revoked. Allow it again.</string>
+    <string name="logs_provider_gps">GPS</string>
+    <string name="logs_provider_network">Network</string>
+    <string name="logs_probe_mock">%1$s mock location rejected.</string>
+    <string name="logs_probe_invalid_time">Invalid %1$s location timestamp</string>
+    <string name="logs_probe_invalid_data">Invalid %1$s location data</string>
+    <string name="logs_probe_stale">%1$s location is over 60 seconds old.</string>
+    <string name="logs_probe_cached">Cached location ignored. Waiting for a new reading.</string>
+    <string name="logs_probe_mock_warning">%1$s mock location rejected.\nIt can’t confirm your arrival.</string>
+    <string name="logs_probe_stale_warning">%1$s location over 60 seconds old rejected.\nIt may no longer reflect your position.</string>
+    <string name="logs_probe_invalid_warning">%1$s (rejected)</string>
+    <string name="logs_probe_timeout_reason">Location request timed out. %1$s</string>
+    <string name="logs_probe_timeout">No new location in 20 seconds. Move to an open area and try again.</string>
+    <string name="logs_probe_unavailable">Location is unavailable. Check system settings and try again.</string>
+</resources>

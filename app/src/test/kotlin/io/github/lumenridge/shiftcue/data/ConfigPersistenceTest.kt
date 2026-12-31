@@ -64,9 +64,16 @@ class ConfigPersistenceTest {
     }
 
     @Test fun priorBackupDefaultsToMainlandWithoutAUrl() {
-        val old = ConfigCodec.encode(defaults).replace("\"version\":2", "\"version\":1")
+        val settings = defaults.copy(rules = defaults.rules.copy(
+            calendar = defaults.rules.calendar.copy(
+                mode = CalendarMode.CHINA_STATUTORY,
+                exceptions = mapOf(date to DayException.ENABLE),
+            ),
+            exceptionNotes = mapOf(date to "换班"),
+        ))
+        val old = ConfigCodec.encode(settings).replace("\"version\":2", "\"version\":1")
             .replace("\"region\":\"CN_MAINLAND\",\"sourceUrl\":null,", "")
-        assertEquals(defaults, ConfigCodec.decode(old))
+        assertEquals(settings, Backup.read(old.byteInputStream()))
     }
 
     @Test fun malformedOrIncompleteBackupIsRejectedBeforeSaving() {

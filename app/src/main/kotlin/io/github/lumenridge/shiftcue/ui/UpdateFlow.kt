@@ -1,5 +1,6 @@
 package io.github.lumenridge.shiftcue.ui
 
+import io.github.lumenridge.shiftcue.data.DownloadError
 import io.github.lumenridge.shiftcue.data.DownloadFailure
 import io.github.lumenridge.shiftcue.data.HttpFailure
 import io.github.lumenridge.shiftcue.domain.update.Release
@@ -20,7 +21,17 @@ internal sealed interface UpdateState {
     data class Offer(val release: Release) : UpdateState
     data class Downloading(val bytes: Long, val total: Long) : UpdateState
     data class Ready(val tag: String, val step: InstallStep) : UpdateState
-    data class Failure(val text: String, val url: String = RELEASES) : UpdateState
+    data class Failure(val error: UpdateError, val url: String = RELEASES) : UpdateState
+}
+
+internal sealed interface UpdateError {
+    data class Check(val result: UpdateResult.Failure) : UpdateError
+    data object CheckUnavailable : UpdateError
+    data class Download(val reason: DownloadError) : UpdateError
+    data class DownloadHttp(val status: Int) : UpdateError
+    data object DownloadTimeout : UpdateError
+    data object DownloadUnavailable : UpdateError
+    data object InstallUnavailable : UpdateError
 }
 
 /** Commands on the UI thread, progress from the IO dispatcher. Never persist a pending launch. */
@@ -45,13 +56,13 @@ internal class UpdateFlow(
             current.value = try {
                 when (val result = lookup()) {
                     UpdateResult.UpToDate -> UpdateState.Current
-                    is UpdateResult.Failure -> UpdateState.Failure(result.message)
+                    is UpdateResult.Failure -> UpdateState.Failure(UpdateError.Check(result))
                     is UpdateResult.Available -> UpdateState.Offer(result.release)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                UpdateState.Failure("暂时无法检查更新，请稍后再试。")
+                UpdateState.Failure(UpdateError.CheckUnavailable)
             }
         }
     }
@@ -76,13 +87,13 @@ internal class UpdateFlow(
                 current.value = offer
                 throw e
             } catch (e: Exception) {
-                val message = when (e) {
-                    is DownloadFailure -> e.reason
-                    is HttpFailure -> "下载失败（HTTP ${e.status}），请检查发布文件是否可用。"
-                    is SocketTimeoutException -> "下载超时，请稍后重试。"
-                    else -> "下载失败，请检查网络和可用空间。"
+                val error = when (e) {
+                    is DownloadFailure -> UpdateError.Download(e.reason)
+                    is HttpFailure -> UpdateError.DownloadHttp(e.status)
+                    is SocketTimeoutException -> UpdateError.DownloadTimeout
+                    else -> UpdateError.DownloadUnavailable
                 }
-                current.value = UpdateState.Failure(message, release.htmlUrl)
+                current.value = UpdateState.Failure(error, release.htmlUrl)
             }
         }
     }
@@ -105,6 +116,6 @@ internal class UpdateFlow(
 
     fun installFailed() {
         rememberTag(null)
-        current.value = UpdateState.Failure("安装包不可用或无法启动系统安装器，请重新下载。")
+        current.value = UpdateState.Failure(UpdateError.InstallUnavailable)
     }
 }

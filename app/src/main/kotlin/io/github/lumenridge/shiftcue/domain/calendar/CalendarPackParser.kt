@@ -41,23 +41,23 @@ object CalendarPackParser {
         val element = try {
             Json.parseToJsonElement(input)
         } catch (cause: SerializationException) {
-            throw CalendarPackFormatException("日历包不是有效的 JSON。", cause)
+            throw CalendarPackFormatException("Calendar pack is not valid JSON.", cause)
         }
-        val root = element as? JsonObject ?: invalid("JSON 日历包必须是对象。")
+        val root = element as? JsonObject ?: invalid("JSON calendar pack must be an object.")
         if (!root.keys.containsAll(requiredPackFields) || !packFields.containsAll(root.keys)) {
-            invalid("JSON 日历包字段缺失或无法识别。")
+            invalid("Missing or unrecognized fields in JSON calendar pack.")
         }
         checkFormatVersion(root.getValue("formatVersion").numberText("formatVersion"))
 
         val version = root.getValue("version").stringValue("version")
         val source = root["source"]?.stringValue("source")
-        val yearEntries = root.getValue("years") as? JsonArray ?: invalid("years 必须是数组。")
+        val yearEntries = root.getValue("years") as? JsonArray ?: invalid("years must be an array.")
         val years = linkedMapOf<Int, CalendarYear>()
         for (entry in yearEntries) {
-            val yearEntry = entry as? JsonObject ?: invalid("年度记录必须是对象。")
-            if (yearEntry.keys != yearFields) invalid("年度字段缺失或无法识别。")
+            val yearEntry = entry as? JsonObject ?: invalid("Year record must be an object.")
+            if (yearEntry.keys != yearFields) invalid("Missing or unrecognized year fields.")
             val year = parseYear(yearEntry.getValue("year").numberText("year"))
-            if (year in years) invalid("日历包重复声明年度 $year。")
+            if (year in years) invalid("Calendar pack declares year $year more than once.")
 
             val dates = YearDates(year)
             for (value in yearEntry.getValue("holidays").dateValues("holidays")) {
@@ -72,7 +72,7 @@ object CalendarPackParser {
         // JsonObject retains only the last value for a key. The validated schema has
         // properties only at the root and in year objects, so count them before they collapse.
         if (countPropertySeparators(input) != root.size + yearFields.size * years.size) {
-            invalid("JSON 日历包包含重复字段。")
+            invalid("JSON calendar pack contains duplicate fields.")
         }
         return checkedPack(version, source, years)
     }
@@ -92,34 +92,34 @@ object CalendarPackParser {
 
             val lineNumber = index + 1
             val separator = line.indexOf('=')
-            if (separator < 1) invalid("第 $lineNumber 行必须使用 key=value。")
+            if (separator < 1) invalid("Line $lineNumber must use key=value.")
             val key = line.substring(0, separator).trim()
             val value = line.substring(separator + 1).trim()
 
             when (key) {
                 "formatVersion", "version", "source" -> {
                     if (currentYear != null || key in headers) {
-                        invalid("第 $lineNumber 行的头部字段位置错误或重复。")
+                        invalid("Header on line $lineNumber is misplaced or repeated.")
                     }
                     headers[key] = value
                 }
                 "year" -> {
                     val year = parseYear(value)
-                    if (year in years) invalid("日历包重复声明年度 $year。")
+                    if (year in years) invalid("Calendar pack declares year $year more than once.")
                     val dates = YearDates(year)
                     years[year] = dates
                     currentYear = dates
                 }
                 "holiday", "workday" -> {
-                    val dates = currentYear ?: invalid("第 $lineNumber 行缺少所属年度。")
+                    val dates = currentYear ?: invalid("Line $lineNumber has no preceding year.")
                     dates.add(value, isWorkday = key == "workday")
                 }
-                else -> invalid("第 $lineNumber 行的字段无法识别。")
+                else -> invalid("Unrecognized field on line $lineNumber.")
             }
         }
 
         checkFormatVersion(headers["formatVersion"])
-        val version = headers["version"] ?: invalid("日历包缺少 version。")
+        val version = headers["version"] ?: invalid("Calendar pack is missing version.")
         return checkedPack(version, headers["source"], years.mapValues { it.value.toCalendarYear() })
     }
 
@@ -143,7 +143,7 @@ object CalendarPackParser {
     }.toString()
 
     private fun checkFormatVersion(raw: String?) {
-        if (raw != FORMAT_VERSION.toString()) invalid("日历包格式版本缺失或不受支持。")
+        if (raw != FORMAT_VERSION.toString()) invalid("Calendar pack format version is missing or unsupported.")
     }
 
     private fun checkedPack(
@@ -151,31 +151,31 @@ object CalendarPackParser {
         source: String?,
         years: Map<Int, CalendarYear>,
     ): CalendarPack {
-        if (!versionPattern.matches(version)) invalid("日历包的 version 无效。")
+        if (!versionPattern.matches(version)) invalid("Calendar pack version is invalid.")
         if (source != null && (source.isBlank() || source.any { it.isISOControl() })) {
-            invalid("日历包的 source 必须是非空单行文本。")
+            invalid("Calendar pack source must be a nonempty single line.")
         }
-        if (years.isEmpty()) invalid("日历包至少需要声明一个年度。")
+        if (years.isEmpty()) invalid("Calendar pack must declare at least one year.")
         return CalendarPack(version, source, years.toMap())
     }
 
     private fun parseYear(raw: String): Int {
-        if (!yearPattern.matches(raw)) invalid("年度必须是 1 到 9999 的整数。")
+        if (!yearPattern.matches(raw)) invalid("Year must be an integer from 1 to 9999.")
         return raw.toInt()
     }
 
     private fun JsonElement.numberText(field: String): String {
-        if (this !is JsonPrimitive || isString) invalid("$field 必须是数字。")
+        if (this !is JsonPrimitive || isString) invalid("$field must be a number.")
         return content
     }
 
     private fun JsonElement.stringValue(field: String): String {
-        if (this !is JsonPrimitive || !isString) invalid("$field 必须是字符串。")
+        if (this !is JsonPrimitive || !isString) invalid("$field must be a string.")
         return content
     }
 
     private fun JsonElement.dateValues(field: String): List<String> {
-        if (this !is JsonArray) invalid("$field 必须是日期数组。")
+        if (this !is JsonArray) invalid("$field must be an array of dates.")
         return map { it.stringValue(field) }
     }
 
@@ -199,18 +199,18 @@ object CalendarPackParser {
         private val workdays = mutableSetOf<LocalDate>()
 
         fun add(raw: String, isWorkday: Boolean) {
-            if (!datePattern.matches(raw)) invalid("日期必须使用 YYYY-MM-DD：$raw")
+            if (!datePattern.matches(raw)) invalid("Date must use YYYY-MM-DD: $raw")
             val date = try {
                 LocalDate.parse(raw)
             } catch (cause: DateTimeParseException) {
-                throw CalendarPackFormatException("无效的日历日期：$raw", cause)
+                throw CalendarPackFormatException("Invalid calendar date: $raw", cause)
             }
-            if (date.year != year) invalid("日期 $date 不属于年度 $year。")
+            if (date.year != year) invalid("Date $date does not belong to year $year.")
 
             val dates = if (isWorkday) workdays else holidays
             val otherDates = if (isWorkday) holidays else workdays
-            if (date in otherDates) invalid("日期 $date 同时标为休息日和工作日。")
-            if (!dates.add(date)) invalid("日历包重复声明日期 $date。")
+            if (date in otherDates) invalid("Date $date is both a holiday and a workday.")
+            if (!dates.add(date)) invalid("Calendar pack repeats date $date.")
         }
 
         fun toCalendarYear(): CalendarYear = CalendarYear(holidays.toSet(), workdays.toSet())

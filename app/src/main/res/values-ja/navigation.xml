@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_home">概要</string>
+    <string name="navigation_place">場所</string>
+    <string name="navigation_schedule">日程</string>
+    <string name="navigation_rules">連携</string>
+    <string name="navigation_tools">診断</string>
+    <string name="navigation_place_title">勤務地ジオフェンス</string>
+    <string name="navigation_schedule_title">勤務日と時間帯</string>
+    <string name="navigation_rules_title">アプリ連携と退勤ルール</string>
+    <string name="navigation_tools_title">診断とツール</string>
+    <string name="navigation_privacy_label">ローカル完結</string>
+    <string name="navigation_privacy_title">端末内に保存するデータ</string>
+    <string name="navigation_privacy_local">位置情報と設定はこの端末内だけに保存され、アップロードされません。日々のリマインダーと勤務日の判定はオフラインで動作します。</string>
+    <string name="navigation_privacy_network">更新の確認やダウンロード、公開祝日カレンダーの更新を手動で行うときだけ、HTTPS で通信します。更新をインストールする前に、Android の確認画面が表示されます。</string>
+    <string name="navigation_privacy_backup">自動バックアップは無効です。手動で書き出したファイルには場所と設定が含まれるため、大切に保管してください。</string>
+    <string name="navigation_privacy_confirm">閉じる</string>
+</resources>

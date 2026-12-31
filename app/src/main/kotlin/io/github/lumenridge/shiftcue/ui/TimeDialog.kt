@@ -20,8 +20,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.github.lumenridge.shiftcue.R
 import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,12 +54,12 @@ fun TimeDialog(
                     TimePicker(picker, layoutType = TimePickerLayoutType.Vertical)
                 }
                 TextButton(onClick = { keyboard = !keyboard }) {
-                    Text(if (keyboard) "切换到表盘" else "用键盘输入")
+                    Text(stringResource(if (keyboard) R.string.home_time_use_clock else R.string.home_time_use_keyboard))
                 }
                 preview(selected)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        confirmButton = { TextButton(onClick = { onConfirm(selected) }) { Text("确认") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
+        confirmButton = { TextButton(onClick = { onConfirm(selected) }) { Text(stringResource(R.string.home_time_confirm)) } },
     )
 }

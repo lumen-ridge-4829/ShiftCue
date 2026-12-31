@@ -1,6 +1,10 @@
 package io.github.lumenridge.shiftcue.ui
 
 import android.app.Application
+import android.content.Context
+import androidx.annotation.StringRes
+import io.github.lumenridge.shiftcue.R
+import io.github.lumenridge.shiftcue.runtime.LogEntry
 import android.net.Uri
 import io.github.lumenridge.shiftcue.data.Backup
 import io.github.lumenridge.shiftcue.data.HttpFailure
@@ -23,15 +27,26 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 
+data class UiMessage(@param:StringRes val id: Int, val argument: Int? = null, val reason: UiMessage? = null) {
+    fun resolve(context: Context): String = when {
+        reason != null -> context.getString(id, reason.resolve(context))
+        argument != null -> context.getString(id, argument)
+        else -> context.getString(id)
+    }
+}
+
 data class CalendarRefresh(
     val region: HolidayRegion? = null,
     val loading: Boolean = false,
-    val message: String? = null,
+    val message: UiMessage? = null,
     val failed: Boolean = false,
 )
 
-internal enum class HealthAction(val label: String) {
-    AUTHORIZE("去授权"), SETTINGS("去设置"), REVIEW("查看"), CHECK("去检查"),
+internal enum class HealthAction(@param:StringRes val label: Int) {
+    AUTHORIZE(R.string.home_health_action_authorize),
+    SETTINGS(R.string.home_health_action_settings),
+    REVIEW(R.string.home_health_action_review),
+    CHECK(R.string.home_health_action_check),
 }
 
 data class PermissionHealth(
@@ -51,7 +66,7 @@ data class Dashboard(
     val config: ShiftCueConfig,
     val state: RunState,
     val catalog: Map<HolidayRegion, LocalCalendar>,
-    val logs: List<String>,
+    val logs: List<LogEntry>,
 )
 
 class ShiftViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
@@ -68,13 +83,13 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
         rememberTag = { saved["readyUpdate"] = it },
         restoredTag = saved["readyUpdate"],
     )
-    private val notices = Channel<String>(Channel.BUFFERED)
+    private val notices = Channel<UiMessage>(Channel.BUFFERED)
     val messages = notices.receiveAsFlow()
     val health = MutableStateFlow(PermissionHealth())
     val dirty = MutableStateFlow(false)
     val apps = MutableStateFlow<List<LaunchableApp>?>(null)
     val calendarRefresh = MutableStateFlow(CalendarRefresh())
-    val importError = MutableStateFlow<String?>(null)
+    val importError = MutableStateFlow<UiMessage?>(null)
     val loadFailed = MutableStateFlow(false)
     private val reload = MutableStateFlow(0)
 
@@ -90,7 +105,7 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
         refresh()
     }
 
-    private fun perform(success: String? = null, block: suspend () -> Unit) {
+    private fun perform(success: UiMessage? = null, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 block()
@@ -98,10 +113,16 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                notices.send("操作未完成，请检查权限、文件和当前提醒状态")
+                notices.send(UiMessage(R.string.operation_failed))
             } finally {
                 dirty.value = runCatching { port.dirty() }.getOrDefault(true)
             }
+        }
+    }
+
+    fun selectLanguage(tag: String) {
+        AppLanguages.select(app, tag) { success ->
+            notices.trySend(UiMessage(if (success) R.string.language_changed else R.string.language_failed))
         }
     }
 
@@ -114,23 +135,23 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
         perform { apps.value = TargetApps.list(app) }
     }
 
-    fun toggle(on: Boolean) = perform(if (on) "自动提醒已开启" else "自动提醒已停用") {
+    fun toggle(on: Boolean) = perform(if (on) UiMessage(R.string.alerts_enabled) else UiMessage(R.string.alerts_disabled)) {
         if (on) engine.enable() else engine.disable()
     }
 
-    fun save(value: ShiftCueConfig) = perform("配置已保存") {
+    fun save(value: ShiftCueConfig) = perform(UiMessage(R.string.settings_saved)) {
         engine.update { port.settings.save(value) }
     }
 
-    fun correct(time: LocalTime) = perform("今日起点已更新") { engine.correct(time) }
+    fun correct(time: LocalTime) = perform(UiMessage(R.string.start_changed)) { engine.correct(time) }
 
-    fun clearLogs() = perform("已清空诊断日志") { port.runs.clearLogs() }
+    fun clearLogs() = perform(UiMessage(R.string.logs_cleared)) { port.runs.clearLogs() }
 
-    fun sendTest(offDuty: Boolean) = perform("已提交通知测试，不计入正式提醒") {
+    fun sendTest(offDuty: Boolean) = perform(UiMessage(R.string.test_sent)) {
         ReminderNotifications.send(app, port.config(), LocalDate.now(), offDuty, test = true)
     }
 
-    fun exportConfig(uri: Uri) = perform("配置已导出，请妥善保管文件") {
+    fun exportConfig(uri: Uri) = perform(UiMessage(R.string.backup_exported)) {
         importError.value = null
         val config = port.config()
         Backup.write(config, requireNotNull(app.contentResolver.openOutputStream(uri, "wt")))
@@ -144,16 +165,16 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            val message = "导入失败，无法读取文件、格式无效或字段越界。当前配置已保持原样。"
+            val message = UiMessage(R.string.backup_failed)
             importError.value = message
             notices.send(message)
             return@perform
         }
         engine.update { port.settings.save(value) }
-        notices.send("配置已导入，已重新检查提醒排程")
+        notices.send(UiMessage(R.string.backup_imported))
     }
 
-    fun importCalendar(uri: Uri) = perform("已导入，请在日程选择自定义导入并保存") {
+    fun importCalendar(uri: Uri) = perform(UiMessage(R.string.calendar_imported)) {
         val text = requireNotNull(app.contentResolver.openInputStream(uri)).readDocument()
         engine.update { port.calendars.importText(text) }
     }
@@ -169,22 +190,22 @@ class ShiftViewModel(application: Application, saved: SavedStateHandle) : Androi
                     port.calendars.applyOnline(region, pack)
                     saved = true
                 }
-                calendarRefresh.value = CalendarRefresh(region, message = "节假日已更新，日常判定使用本地缓存。")
+                calendarRefresh.value = CalendarRefresh(region, message = UiMessage(R.string.calendar_updated))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 val reason = when (failure) {
                     is HttpFailure -> when (failure.status) {
-                        404 -> "未找到公开日历（404），请检查地址或仓库可见性。"
-                        403, 429 -> "访问被拒绝或请求过于频繁，请稍后再试。"
-                        else -> "下载失败（HTTP ${failure.status}）。"
+                        404 -> UiMessage(R.string.calendar_missing)
+                        403, 429 -> UiMessage(R.string.calendar_denied)
+                        else -> UiMessage(R.string.calendar_http, failure.status)
                     }
-                    is SocketTimeoutException -> "连接超时，请稍后重试。"
-                    is IllegalArgumentException -> "日历格式、版本或地区不匹配。"
-                    else -> "读取或保存失败，请检查网络与可用空间。"
+                    is SocketTimeoutException -> UiMessage(R.string.calendar_timeout)
+                    is IllegalArgumentException -> UiMessage(R.string.calendar_invalid)
+                    else -> UiMessage(R.string.calendar_io)
                 }
-                val feedback = if (saved) "已保存日历，提醒排程未完成，请回概览检查授权。"
-                    else reason + "已保留原日历，可改用本地导入。"
+                val feedback = if (saved) UiMessage(R.string.calendar_partial)
+                    else UiMessage(R.string.calendar_preserved, reason = reason)
                 calendarRefresh.value = CalendarRefresh(region, message = feedback, failed = true)
             }
         }

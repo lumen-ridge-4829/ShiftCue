@@ -1,16 +1,22 @@
 package io.github.lumenridge.shiftcue.platform
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.SystemClock
+import io.github.lumenridge.shiftcue.R
 import io.github.lumenridge.shiftcue.domain.GeoFix
 import io.github.lumenridge.shiftcue.domain.PlaceProfile
+import io.github.lumenridge.shiftcue.domain.ShiftCueConfig
+import io.github.lumenridge.shiftcue.runtime.LogEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,14 +36,44 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var monitoring: Job? = null
+    private var activeConfig: ShiftCueConfig? = null
+    private var notificationLanguage: String? = null
     private var latestStart = 0
 
     override fun onBind(intent: Intent?) = null
 
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch { AppLanguages.changes.collect { refreshNotification() } }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshNotification()
+    }
+
+    private fun refreshNotification() {
+        val config = activeConfig ?: return
+        if (monitoring?.isActive != true) return
+        // Replace only the active status notification. Leave the listener and reminder state alone.
+        try {
+            val language = AppLanguages.localized(this).getString(R.string.language_code)
+            if (notificationLanguage == language) return
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.notify(ReminderNotifications.MONITOR_ID, ReminderNotifications.monitor(this, config))
+            notificationLanguage = language
+        } catch (_: RuntimeException) {
+            // Updating a label must never interrupt location monitoring.
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStart = startId
         val foreground = try {
-            startForeground(100, ReminderNotifications.monitor(this))
+            startForeground(ReminderNotifications.MONITOR_ID, ReminderNotifications.monitor(this, activeConfig))
             true
         } catch (_: RuntimeException) {
             false
@@ -47,14 +83,14 @@ class MonitorService : Service() {
         if (monitoring?.isActive != true) {
             monitoring = scope.launch {
                 try {
-                    if (!foreground) throw LocationUnavailable("无法启动定位前台服务，请检查权限")
+                    if (!foreground) throw LocationUnavailable(LogEvent.SERVICE_START_FAILED)
                     monitor()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    val message = (e as? LocationUnavailable)?.reason ?: "定位监听异常，已停止"
+                    val event = (e as? LocationUnavailable)?.reason ?: LogEvent.MONITOR_FAILED
                     runCatching {
-                        shiftRuntime.log(message)
+                        shiftRuntime.log(event)
                         val available = getSystemService(LocationManager::class.java)?.isLocationEnabled == true
                         if (!available) shiftRuntime.recover()
                     }
@@ -68,11 +104,13 @@ class MonitorService : Service() {
 
     private suspend fun monitor() = coroutineScope {
         val runtime = shiftRuntime
-        runtime.log("定位 · 正在检查监听窗口")
+        runtime.log(LogEvent.CHECKING_WINDOW)
         if (runtime.monitoringPlace() == null) return@coroutineScope
         val config = (application as ShiftApplication).port.config()
+        notificationLanguage = AppLanguages.localized(this@MonitorService).getString(R.string.language_code)
         startForeground(ReminderNotifications.MONITOR_ID, ReminderNotifications.monitor(this@MonitorService, config))
         val readings = locationReadings(intervalMillis = 10_000L).produceIn(this)
+        activeConfig = config
         try {
             while (isActive) {
                 // The end alarm normally stops the service. Check even with no GPS signal.
@@ -92,6 +130,7 @@ class MonitorService : Service() {
                 if (runtime.onFix(place, fix)) break
             }
         } finally {
+            activeConfig = null
             readings.cancel()
         }
     }
@@ -103,7 +142,7 @@ class MonitorService : Service() {
     }
 }
 
-internal class LocationUnavailable(val reason: String) : Exception(reason)
+internal class LocationUnavailable(val reason: LogEvent) : Exception()
 internal class LocationReading(val location: Location, val subscribedNanos: Long)
 internal val locationProviders = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
 
@@ -115,13 +154,18 @@ internal fun Location.distanceToPlace(place: PlaceProfile?): Double? {
     return result[0].toDouble()
 }
 
-internal fun Context.locationReadings(intervalMillis: Long): Flow<LocationReading> = callbackFlow {
+internal fun Context.requireLocationAccess(): LocationManager {
     if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-        throw LocationUnavailable("请先授予精确位置权限")
+        throw LocationUnavailable(LogEvent.PRECISE_REQUIRED)
     }
     val manager = getSystemService(LocationManager::class.java)
-        ?: throw LocationUnavailable("设备不支持定位")
-    if (!manager.isLocationEnabled) throw LocationUnavailable("请开启系统定位")
+        ?: throw LocationUnavailable(LogEvent.LOCATION_UNSUPPORTED)
+    if (!manager.isLocationEnabled) throw LocationUnavailable(LogEvent.LOCATION_DISABLED)
+    return manager
+}
+
+internal fun Context.locationReadings(intervalMillis: Long): Flow<LocationReading> = callbackFlow {
+    val manager = requireLocationAccess()
     val subscribed = SystemClock.elapsedRealtimeNanos()
     val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
@@ -134,7 +178,7 @@ internal fun Context.locationReadings(intervalMillis: Long): Flow<LocationReadin
 
         override fun onProviderDisabled(provider: String) {
             if (!manager.isLocationEnabled || locationProviders.none(manager::isProviderEnabled)) {
-                close(LocationUnavailable("系统定位或定位来源已关闭"))
+                close(LocationUnavailable(LogEvent.PROVIDER_DISABLED))
             }
         }
     }
@@ -149,10 +193,10 @@ internal fun Context.locationReadings(intervalMillis: Long): Flow<LocationReadin
                 // A provider can disappear between enumeration and registration.
             }
         }
-        if (!registered) throw LocationUnavailable("没有可用的 GPS 或网络定位来源")
+        if (!registered) throw LocationUnavailable(LogEvent.NO_PROVIDER)
         awaitClose()
     } catch (_: SecurityException) {
-        throw LocationUnavailable("定位权限已失效，请重新授权")
+        throw LocationUnavailable(LogEvent.LOCATION_REVOKED)
     } finally {
         runCatching { manager.removeUpdates(listener) }
     }

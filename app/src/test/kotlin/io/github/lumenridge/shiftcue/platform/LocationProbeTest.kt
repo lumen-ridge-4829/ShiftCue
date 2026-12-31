@@ -1,5 +1,6 @@
 package io.github.lumenridge.shiftcue.platform
 
+import io.github.lumenridge.shiftcue.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -29,7 +30,7 @@ class LocationProbeTest {
     }
 
     @Test fun resultDoesNotPrintCoordinates() {
-        val fix = ProbeResult.Fix(0.123456, 0.654321, "GPS", 8.0, null, false, 1.0)
+        val fix = ProbeResult.Fix(0.123456, 0.654321, R.string.logs_provider_gps, 8.0, null, false, 1.0)
         assertFalse(fix.toString().contains("0.123456"))
         assertFalse(fix.toString().contains("0.654321"))
     }
